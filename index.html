@@ -8,26 +8,31 @@
   <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600&display=swap" rel="stylesheet">
   <style>
     body { font-family: 'Kanit', sans-serif; background-color: #f3f4f6; }
+    /* สไตล์สำหรับปุ่มสถานะ Grab */
+    .step { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; font-size: 10px; color: #a1a1aa; width: 19%; }
+    .step-dot { width: 22px; height: 22px; border-radius: 50%; background: #e4e4e7; margin-bottom: 4px; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+    .step.active .step-dot { background: var(--theme-color, #059669); color: #fff; }
+    .step.active { color: #1c1917; font-weight: bold; }
   </style>
 </head>
 <body class="pb-24">
 
-  <!-- ส่วนหัวของร้าน -->
-  <header class="bg-green-600 text-white p-4 shadow-md sticky top-0 z-10">
+  <!-- ส่วนหัวของร้าน (เปลี่ยนสีออโต้ตาม Theme) -->
+  <header id="main-header" class="bg-green-600 text-white p-4 shadow-md sticky top-0 z-10">
     <div class="max-w-md mx-auto flex justify-between items-center">
       <div>
         <h1 id="shop-name" class="text-xl font-bold">กำลังโหลดชื่อร้าน...</h1>
         <p id="shop-address" class="text-xs text-green-100">กำลังโหลดข้อมูลร้าน...</p>
       </div>
       <div class="text-right">
-        <span class="bg-green-700 text-xs px-2 py-1 rounded-full">เปิดให้บริการ</span>
+        <span id="shop-badge" class="bg-green-700 text-xs px-2.5 py-1 rounded-full border border-green-500">เปิดให้บริการ</span>
       </div>
     </div>
   </header>
 
-  <!-- เมนูเลือกโหมด (สั่งอาหาร / จองโต๊ะ) -->
+  <!-- เมนูเลือกโหมด -->
   <div class="max-w-md mx-auto bg-white shadow-sm sticky top-[72px] z-10 flex border-b">
-    <button onclick="switchTab('menu')" id="tab-menu" class="flex-1 py-3 text-center font-medium text-green-600 border-b-2 border-green-600">
+    <button onclick="switchTab('menu')" id="tab-menu" class="flex-1 py-3 text-center font-medium theme-text border-b-2 border-green-600">
       🍽️ สั่งอาหาร
     </button>
     <button onclick="switchTab('table')" id="tab-table" class="flex-1 py-3 text-center font-medium text-gray-500 border-b-2 border-transparent">
@@ -38,11 +43,25 @@
   <!-- เนื้อหาหลัก -->
   <main class="max-w-md mx-auto p-4">
 
+    <!-- แถบสถานะ Grab (แสดงเฉพาะเวลามีออเดอร์ล่าสุด) -->
+    <div id="status-tracker" class="bg-white p-4 rounded-xl shadow-sm mb-4 hidden">
+      <p class="font-bold text-sm text-center mb-1">สถานะออเดอร์ล่าสุดของคุณ</p>
+      <div class="flex justify-between relative mt-2">
+        <div id="tracker-steps" class="flex justify-between w-full relative">
+          <div class='step active'><div class='step-dot'>✓</div><span>รอดำเนินการ</span></div>
+          <div class='step'><div class='step-dot'>2</div><span>ยืนยันแล้ว</span></div>
+          <div class='step'><div class='step-dot'>3</div><span>ทำอาหาร</span></div>
+          <div class='step'><div class='step-dot'>4</div><span>จัดส่ง</span></div>
+          <div class='step'><div class='step-dot'>5</div><span>เสร็จสิ้น</span></div>
+        </div>
+      </div>
+    </div>
+
     <!-- หน้าสั่งอาหาร -->
     <div id="section-menu">
       <h2 class="text-lg font-semibold mb-3 text-gray-800">รายการเมนู</h2>
       <div id="menu-list" class="space-y-3">
-        <p class="text-center text-gray-500 py-8">กำลังโหลดเมนูอาหาร...</p>
+        <p class="text-center text-gray-500 py-8">กำลังโหลดข้อมูล...</p>
       </div>
     </div>
 
@@ -55,17 +74,17 @@
 
       <!-- ฟอร์มกรอกข้อมูลจองโต๊ะ -->
       <div id="table-form" class="bg-white p-4 rounded-xl shadow-sm hidden">
-        <h3 class="font-semibold text-green-700 mb-3">จองโต๊ะ: <span id="selected-table-num">-</span></h3>
+        <h3 class="font-semibold text-green-700 mb-3 theme-text">จองโต๊ะ: <span id="selected-table-num">-</span></h3>
         <div class="space-y-3">
           <div>
             <label class="block text-sm text-gray-600 mb-1">ชื่อผู้จอง</label>
-            <input type="text" id="reserve-name" class="w-full border rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-green-500" placeholder="เช่น คุณสมชาย">
+            <input type="text" id="reserve-name" class="w-full border rounded-lg p-2 focus:outline-none" placeholder="เช่น คุณสมชาย">
           </div>
           <div>
             <label class="block text-sm text-gray-600 mb-1">เบอร์โทรศัพท์</label>
-            <input type="tel" id="reserve-phone" class="w-full border rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-green-500" placeholder="081-xxx-xxxx">
+            <input type="tel" id="reserve-phone" class="w-full border rounded-lg p-2 focus:outline-none" placeholder="081-xxx-xxxx">
           </div>
-          <button onclick="submitTableReservation()" class="w-full bg-green-600 text-white py-2.5 rounded-lg font-medium hover:bg-green-700 transition">
+          <button onclick="submitTableReservation()" class="theme-btn w-full bg-green-600 text-white py-2.5 rounded-lg font-medium shadow transition">
             ยืนยันการจองโต๊ะ
           </button>
         </div>
@@ -74,20 +93,20 @@
 
   </main>
 
-  <!-- แถบตะกร้าสินค้าด้านล่าง (แสดงเมื่อมีของในตะกร้า) -->
+  <!-- แถบตะกร้าด้านล่าง -->
   <div id="cart-bar" class="fixed bottom-0 left-0 right-0 bg-white border-t shadow-lg p-3 hidden z-20">
     <div class="max-w-md mx-auto flex justify-between items-center">
       <div>
         <p class="text-xs text-gray-500">รวม <span id="cart-count" class="font-bold text-gray-800">0</span> รายการ</p>
-        <p class="text-lg font-bold text-green-600">฿<span id="cart-total">0</span></p>
+        <p class="text-lg font-bold text-green-600 theme-text">฿<span id="cart-total">0</span></p>
       </div>
-      <button onclick="openCheckout()" class="bg-green-600 text-white px-6 py-2.5 rounded-xl font-medium shadow hover:bg-green-700 transition">
+      <button onclick="openCheckout()" class="theme-btn bg-green-600 text-white px-6 py-2.5 rounded-xl font-medium shadow transition">
         ดูตะกร้า / สั่งซื้อ
       </button>
     </div>
   </div>
 
-  <!-- หน้าต่างสรุปออเดอร์ (Modal) -->
+  <!-- หน้าต่างสรุปออเดอร์ -->
   <div id="checkout-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-30 flex items-end sm:items-center justify-center">
     <div class="bg-white w-full max-w-md rounded-t-2xl sm:rounded-2xl p-5 max-h-[90vh] overflow-y-auto">
       <div class="flex justify-between items-center mb-4">
@@ -95,17 +114,16 @@
         <button onclick="closeCheckout()" class="text-gray-400 hover:text-gray-600 text-2xl">&times;</button>
       </div>
 
-      <!-- รายการอาหารในตะกร้า -->
       <div id="cart-items" class="space-y-2 border-b pb-3 mb-3"></div>
 
-      <!-- เลือกวิธีรับอาหาร -->
+      <!-- เลือกรูปแบบ -->
       <div class="mb-4">
         <label class="block text-sm font-medium text-gray-700 mb-2">รูปแบบการรับอาหาร</label>
         <div class="grid grid-cols-2 gap-2">
-          <button onclick="setOrderType('Delivery')" id="type-delivery" class="py-2 rounded-lg border-2 border-green-600 bg-green-50 text-green-700 font-medium text-sm">
+          <button onclick="setOrderType('ส่งถึงบ้าน')" id="type-delivery" class="order-type-btn py-2 rounded-lg border-2 border-green-600 bg-green-50 text-green-700 font-medium text-sm">
             🛵 ส่งถึงบ้าน
           </button>
-          <button onclick="setOrderType('Pick-up')" id="type-pickup" class="py-2 rounded-lg border-2 border-gray-200 text-gray-600 font-medium text-sm">
+          <button onclick="setOrderType('รับที่ร้าน')" id="type-pickup" class="order-type-btn py-2 rounded-lg border-2 border-gray-200 text-gray-600 font-medium text-sm">
             🏪 รับที่ร้าน
           </button>
         </div>
@@ -133,36 +151,38 @@
           <span class="text-gray-600">ค่าจัดส่ง</span>
           <span>฿<span id="summary-fee">0</span></span>
         </div>
-        <div class="flex justify-between font-bold text-base pt-2 border-t text-green-700">
+        <div class="flex justify-between font-bold text-base pt-2 border-t text-green-700 theme-text">
           <span>ยอดสุทธิ</span>
           <span>฿<span id="summary-total">0</span></span>
         </div>
       </div>
 
-      <button onclick="submitOrder()" id="btn-submit-order" class="w-full bg-green-600 text-white py-3 rounded-xl font-bold text-lg hover:bg-green-700 transition">
+      <button onclick="submitOrder()" id="btn-submit-order" class="theme-btn w-full bg-green-600 text-white py-3 rounded-xl font-bold text-lg shadow transition">
         ยืนยันการสั่งอาหาร
       </button>
     </div>
   </div>
 
   <script>
-    // =========================================================================
-    // ⚠️ เปลี่ยนลิงก์ตรงนี้เป็น URL เว็บแอป (/exec) ของคุณที่ได้จาก Apps Script
-    // =========================================================================
-    const API_URL = 'https://script.google.com/macros/s/ใส่ลิงก์ของคุณตรงนี้/exec';
+    // =====================================================================
+    // ⚠️ วาง URL เว็บแอป (/exec) ของคุณตรงนี้
+    // =====================================================================
+    const API_URL = 'https://script.google.com/macros/s/ใส่ลิงก์ของคุณที่นี่/exec';
     
-    // ตั้งค่ารหัสร้านและสาขา (ให้ตรงกับใน Google Sheets แท็บ Shops)
+    // ตั้งค่ารหัสร้าน (แก้ตามจริง)
     const SHOP_ID = 'S01';
     const BRANCH_ID = 'B01';
 
     let shopData = null;
     let menus = [];
     let tables = [];
-    let cart = {}; // { menu_name: { price, qty } }
-    let orderType = 'Delivery';
+    let cart = {};
+    let orderType = 'ส่งถึงบ้าน';
     let selectedTable = null;
 
-    // โหลดข้อมูลเมื่อเปิดเว็บ
+    const ALL_STEPS = ["รอดำเนินการ", "รับออเดอร์แล้ว", "กำลังทำอาหาร", "กำลังไปส่ง", "สำเร็จ"];
+
+    // โหลดข้อมูลทั้งหมดทันทีที่หน้าเว็บเปิด
     window.onload = async () => {
       try {
         const res = await fetch(`${API_URL}?action=shop&shop=${SHOP_ID}&branch=${BRANCH_ID}`);
@@ -173,36 +193,52 @@
           menus = data.menus || [];
           tables = data.tables || [];
 
-          document.getElementById('shop-name').innerText = shopData ? shopData.shop_name : 'ไม่พบข้อมูลร้าน';
-          document.getElementById('shop-address').innerText = shopData ? shopData.address : 'กรุณาตรวจสอบ shop_id และ branch_id ใน Sheet';
+          document.getElementById('shop-name').innerText = shopData ? shopData.shop_name : 'ไม่พบร้านค้า';
+          document.getElementById('shop-address').innerText = shopData ? shopData.address : 'ตรวจสอบรหัสร้านในระบบ';
+
+          // ทาสีตามธีมที่กำหนด
+          if(shopData.theme_color) applyTheme(shopData.theme_color);
 
           renderMenus();
           renderTables();
+          checkLatestOrder(); // ดึงสถานะ Grab
         }
       } catch (err) {
         console.error(err);
-        document.getElementById('menu-list').innerHTML = '<p class="text-center text-red-500 py-8">โหลดข้อมูลไม่สำเร็จ กรุณาตรวจสอบ API_URL</p>';
       }
     };
 
-    // สลับแท็บ สั่งอาหาร / จองโต๊ะ
+    // ฟังก์ชันเปลี่ยนสี Theme
+    function applyTheme(color) {
+      document.documentElement.style.setProperty('--theme-color', color);
+      document.getElementById('main-header').style.backgroundColor = color;
+      document.getElementById('shop-badge').style.backgroundColor = color;
+      
+      const buttons = document.querySelectorAll('.theme-btn');
+      buttons.forEach(btn => btn.style.backgroundColor = color);
+
+      const texts = document.querySelectorAll('.theme-text');
+      texts.forEach(txt => txt.style.color = color);
+    }
+
+    // สลับแท็บ เมนู/จองโต๊ะ
     function switchTab(tab) {
       if (tab === 'menu') {
         document.getElementById('section-menu').classList.remove('hidden');
         document.getElementById('section-table').classList.add('hidden');
-        document.getElementById('tab-menu').className = 'flex-1 py-3 text-center font-medium text-green-600 border-b-2 border-green-600';
+        document.getElementById('tab-menu').className = 'flex-1 py-3 text-center font-medium theme-text border-b-2 border-green-600';
         document.getElementById('tab-table').className = 'flex-1 py-3 text-center font-medium text-gray-500 border-b-2 border-transparent';
         updateCartUI();
       } else {
         document.getElementById('section-menu').classList.add('hidden');
         document.getElementById('section-table').classList.remove('hidden');
-        document.getElementById('tab-table').className = 'flex-1 py-3 text-center font-medium text-green-600 border-b-2 border-green-600';
+        document.getElementById('tab-table').className = 'flex-1 py-3 text-center font-medium theme-text border-b-2 border-green-600';
         document.getElementById('tab-menu').className = 'flex-1 py-3 text-center font-medium text-gray-500 border-b-2 border-transparent';
         document.getElementById('cart-bar').classList.add('hidden');
       }
     }
 
-    // แสดงรายการอาหาร
+    // Render เมนู
     function renderMenus() {
       const container = document.getElementById('menu-list');
       if (menus.length === 0) {
@@ -210,19 +246,19 @@
         return;
       }
 
-      container.innerHTML = menus.map((item, idx) => {
+      container.innerHTML = menus.map(item => {
         const isAvailable = item.status !== 'หมด';
-        const img = item.image_url || 'https://via.placeholder.com/100?text=Food';
+        const img = item.image_url || 'https://via.placeholder.com/100?text=Menu';
         return `
           <div class="bg-white p-3 rounded-xl shadow-sm flex gap-3 items-center ${!isAvailable ? 'opacity-60' : ''}">
-            <img src="${img}" class="w-20 h-20 rounded-lg object-cover bg-gray-200">
+            <img src="${img}" class="w-16 h-16 rounded-lg object-cover bg-gray-200">
             <div class="flex-1">
               <h3 class="font-medium text-gray-800">${item.menu_name}</h3>
-              <p class="text-green-600 font-bold mt-1">฿${item.price}</p>
+              <p class="text-green-600 font-bold mt-1 theme-text">฿${item.price}</p>
             </div>
             <div>
               ${isAvailable ? `
-                <button onclick="addToCart('${item.menu_name}', ${item.price})" class="bg-green-100 text-green-700 w-9 h-9 rounded-full font-bold text-xl hover:bg-green-200">+</button>
+                <button onclick="addToCart('${item.menu_name}', ${item.price})" class="theme-btn bg-green-600 text-white w-9 h-9 rounded-full font-bold text-xl">+</button>
               ` : `<span class="text-xs bg-red-100 text-red-600 px-2 py-1 rounded">หมด</span>`}
             </div>
           </div>
@@ -230,11 +266,11 @@
       }).join('');
     }
 
-    // แสดงรายการโต๊ะ
+    // Render โต๊ะ
     function renderTables() {
       const container = document.getElementById('table-list');
       if (tables.length === 0) {
-        container.innerHTML = '<p class="col-span-2 text-center text-gray-500 py-8">ยังไม่มีข้อมูลโต๊ะ</p>';
+        container.innerHTML = '<p class="col-span-2 text-center text-gray-500 py-8">ไม่พบข้อมูลโต๊ะ</p>';
         return;
       }
 
@@ -253,7 +289,6 @@
       }).join('');
     }
 
-    // เลือกโต๊ะ
     function selectTable(num) {
       selectedTable = num;
       document.getElementById('selected-table-num').innerText = num;
@@ -264,7 +299,7 @@
     async function submitTableReservation() {
       const name = document.getElementById('reserve-name').value.trim();
       const phone = document.getElementById('reserve-phone').value.trim();
-      if (!name || !phone) return alert('กรุณากรอกชื่อและเบอร์โทรให้ครบครับ');
+      if (!name || !phone) return alert('กรุณากรอกชื่อและเบอร์โทรให้ครบ');
 
       try {
         const res = await fetch(API_URL, {
@@ -280,7 +315,7 @@
         });
         const result = await res.json();
         if (result.status === 'success') {
-          alert(`จองโต๊ะ ${selectedTable} สำเร็จแล้วครับ!`);
+          alert(`จองโต๊ะ ${selectedTable} สำเร็จ!`);
           location.reload();
         }
       } catch (err) {
@@ -288,7 +323,7 @@
       }
     }
 
-    // จัดการตะกร้าสินค้า
+    // จัดการระบบตะกร้า
     function addToCart(name, price) {
       if (!cart[name]) cart[name] = { price: price, qty: 0 };
       cart[name].qty++;
@@ -311,7 +346,6 @@
         count += cart[name].qty;
         total += cart[name].price * cart[name].qty;
       }
-
       document.getElementById('cart-count').innerText = count;
       document.getElementById('cart-total').innerText = total;
       
@@ -334,13 +368,19 @@
 
     function setOrderType(type) {
       orderType = type;
-      if (type === 'Delivery') {
-        document.getElementById('type-delivery').className = 'py-2 rounded-lg border-2 border-green-600 bg-green-50 text-green-700 font-medium text-sm';
-        document.getElementById('type-pickup').className = 'py-2 rounded-lg border-2 border-gray-200 text-gray-600 font-medium text-sm';
+      const deliveryBtn = document.getElementById('type-delivery');
+      const pickupBtn = document.getElementById('type-pickup');
+      const themeColor = shopData?.theme_color || '#059669';
+
+      if (type === 'ส่งถึงบ้าน') {
+        deliveryBtn.className = 'order-type-btn py-2 rounded-lg border-2 bg-green-50 text-green-700 font-medium text-sm border-2';
+        deliveryBtn.style.borderColor = themeColor;
+        pickupBtn.className = 'order-type-btn py-2 rounded-lg border-2 border-gray-200 text-gray-600 font-medium text-sm';
         document.getElementById('delivery-fee-row').classList.remove('hidden');
       } else {
-        document.getElementById('type-pickup').className = 'py-2 rounded-lg border-2 border-green-600 bg-green-50 text-green-700 font-medium text-sm';
-        document.getElementById('type-delivery').className = 'py-2 rounded-lg border-2 border-gray-200 text-gray-600 font-medium text-sm';
+        pickupBtn.className = 'order-type-btn py-2 rounded-lg border-2 bg-green-50 text-green-700 font-medium text-sm border-2';
+        pickupBtn.style.borderColor = themeColor;
+        deliveryBtn.className = 'order-type-btn py-2 rounded-lg border-2 border-gray-200 text-gray-600 font-medium text-sm';
         document.getElementById('delivery-fee-row').classList.add('hidden');
       }
       renderCheckoutItems();
@@ -374,18 +414,18 @@
       }
 
       container.innerHTML = html;
-      const fee = (orderType === 'Delivery' && shopData) ? Number(shopData.base_fee || 0) : 0;
+      const fee = (orderType === 'ส่งถึงบ้าน' && shopData) ? Number(shopData.base_fee || 0) : 0;
       
       document.getElementById('summary-food').innerText = foodTotal;
       document.getElementById('summary-fee').innerText = fee;
       document.getElementById('summary-total').innerText = foodTotal + fee;
     }
 
-    // ส่งออเดอร์เข้า Google Sheets
+    // ระบบสั่งอาหาร
     async function submitOrder() {
       const name = document.getElementById('cust-name').value.trim();
       const phone = document.getElementById('cust-phone').value.trim();
-      if (!name || !phone) return alert('กรุณากรอกชื่อและเบอร์โทรครับ');
+      if (!name || !phone) return alert('กรุณากรอกชื่อและเบอร์โทร');
 
       const btn = document.getElementById('btn-submit-order');
       btn.disabled = true;
@@ -397,7 +437,7 @@
         itemsText.push(`${itemName} x${cart[itemName].qty}`);
         foodTotal += cart[itemName].price * cart[itemName].qty;
       }
-      const fee = (orderType === 'Delivery' && shopData) ? Number(shopData.base_fee || 0) : 0;
+      const fee = (orderType === 'ส่งถึงบ้าน' && shopData) ? Number(shopData.base_fee || 0) : 0;
 
       try {
         const res = await fetch(API_URL, {
@@ -409,24 +449,54 @@
             delivery_fee: fee,
             total: foodTotal + fee,
             distance_km: 0,
-            order_type: orderType === 'Delivery' ? 'ส่งถึงบ้าน' : 'รับที่ร้าน',
+            order_type: orderType,
             cust_name: name,
             cust_phone: phone
           })
         });
         const result = await res.json();
         if (result.status === 'success') {
-          alert(`สั่งอาหารสำเร็จ! รหัสออเดอร์ของคุณคือ: ${result.order_id}`);
+          alert(`สั่งอาหารสำเร็จ! รหัสออเดอร์: ${result.order_id}`);
           cart = {};
           updateCartUI();
           closeCheckout();
+          checkLatestOrder(); // อัปเดตแถบ Grab
         }
       } catch (err) {
-        alert('เกิดข้อผิดพลาดในการส่งออเดอร์');
+        alert('เกิดข้อผิดพลาดในการส่งข้อมูล');
       } finally {
         btn.disabled = false;
         btn.innerText = 'ยืนยันการสั่งอาหาร';
       }
+    }
+
+    // ดึงสถานะออเดอร์มาโชว์บนแถบ Grab
+    async function checkLatestOrder() {
+      const res = await fetch(`${API_URL}?action=orders&shop=${SHOP_ID}&branch=${BRANCH_ID}`);
+      const data = await res.json();
+      if (data.orders && data.orders.length > 0) {
+        const latest = data.orders[0]; // ออเดอร์ล่าสุด
+        document.getElementById('status-tracker').classList.remove('hidden');
+        renderTracker(latest.status);
+      }
+    }
+
+    // คำนวณแถบสถานะ
+    function renderTracker(currentStatus) {
+      const themeColor = shopData?.theme_color || '#059669';
+      const activeIdx = ALL_STEPS.indexOf(currentStatus);
+      if(activeIdx === -1) return;
+
+      const stepsHtml = ALL_STEPS.map((step, idx) => {
+        return `
+          <div class="step ${idx <= activeIdx ? 'active' : ''}">
+            <div class="step-dot" style="background-color: ${idx <= activeIdx ? themeColor : '#e4e4e7'}; color: ${idx <= activeIdx ? '#fff' : '#a1a1aa'}">✓</div>
+            <span>${step}</span>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('tracker-steps').innerHTML = stepsHtml;
     }
   </script>
 </body>
