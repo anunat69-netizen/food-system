@@ -120,8 +120,8 @@
       <div class="mb-4">
         <label class="block text-sm font-medium text-gray-700 mb-2">รูปแบบการรับอาหาร</label>
         <div class="grid grid-cols-2 gap-2">
-          <button onclick="setOrderType('ส่งถึงบ้าน')" id="type-delivery" class="order-type-btn py-2 rounded-lg border-2 border-green-600 bg-green-50 text-green-700 font-medium text-sm">
-            🛵 ส่งถึงบ้าน
+          <button onclick="setOrderType('จัดส่งถึงบ้าน')" id="type-delivery" class="order-type-btn py-2 rounded-lg border-2 border-green-600 bg-green-50 text-green-700 font-medium text-sm">
+            🛵 จัดส่งถึงบ้าน
           </button>
           <button onclick="setOrderType('รับที่ร้าน')" id="type-pickup" class="order-type-btn py-2 rounded-lg border-2 border-gray-200 text-gray-600 font-medium text-sm">
             🏪 รับที่ร้าน
@@ -139,6 +139,18 @@
           <label class="block text-sm text-gray-600 mb-1">เบอร์โทรศัพท์</label>
           <input type="tel" id="cust-phone" class="w-full border rounded-lg p-2" placeholder="08x-xxx-xxxx">
         </div>
+
+        <!-- ช่องที่อยู่และลิงก์แผนที่ (แสดงเมื่อเลือกจัดส่งถึงบ้าน) -->
+        <div id="delivery-address-section" class="space-y-3">
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">ที่อยู่จัดส่ง</label>
+            <textarea id="cust-address" rows="2" class="w-full border rounded-lg p-2" placeholder="บ้านเลขที่ ซอย ถนน จุดสังเกต..."></textarea>
+          </div>
+          <div>
+            <label class="block text-sm text-gray-600 mb-1">ลิงก์แผนที่จุดส่ง (Google Maps - ถ้ามี)</label>
+            <input type="url" id="cust-map-link" class="w-full border rounded-lg p-2" placeholder="https://maps.app.goo.gl/...">
+          </div>
+        </div>
       </div>
 
       <!-- สรุปยอด -->
@@ -149,35 +161,37 @@
         </div>
         <div class="flex justify-between" id="delivery-fee-row">
           <span class="text-gray-600">ค่าจัดส่ง</span>
-          <span>฿<span id="summary-fee">0</span></span>
+          <span id="summary-fee-text">รอร้านคำนวณจากลิงก์แผนที่</span>
         </div>
         <div class="flex justify-between font-bold text-base pt-2 border-t text-green-700 theme-text">
-          <span>ยอดสุทธิ</span>
+          <span>ยอดค่าอาหาร (ยังไม่รวมค่าส่ง)</span>
           <span>฿<span id="summary-total">0</span></span>
         </div>
       </div>
 
       <button onclick="submitOrder()" id="btn-submit-order" class="theme-btn w-full bg-green-600 text-white py-3 rounded-xl font-bold text-lg shadow transition">
-        ยืนยันการสั่งอาหาร
+        ยืนยันและส่งออเดอร์เข้า LINE
       </button>
     </div>
   </div>
 
   <script>
     // =====================================================================
-    // ⚠️ วาง URL เว็บแอป (/exec) ของคุณตรงนี้
+    // ⚠️ 1. วาง URL เว็บแอป (/exec) ของ Google Apps Script ตรงนี้
     // =====================================================================
     const API_URL = 'https://script.google.com/macros/s/ใส่ลิงก์ของคุณที่นี่/exec';
     
-    // ตั้งค่ารหัสร้าน (แก้ตามจริง)
+    // ⚠️ 2. ตั้งค่ารหัสร้าน และ LINE OA ของร้าน
     const SHOP_ID = 'S01';
     const BRANCH_ID = 'B01';
+    const LINE_OA_ID = '@603atvqb'; // ไอดี LINE OA จาก QR Code ของคุณ
+    const SHOP_MAP_LINK = ''; // ใส่ลิงก์ Google Maps ของร้าน (ถ้ามี)
 
     let shopData = null;
     let menus = [];
     let tables = [];
     let cart = {};
-    let orderType = 'ส่งถึงบ้าน';
+    let orderType = 'จัดส่งถึงบ้าน';
     let selectedTable = null;
 
     const ALL_STEPS = ["รอดำเนินการ", "รับออเดอร์แล้ว", "กำลังทำอาหาร", "กำลังไปส่ง", "สำเร็จ"];
@@ -197,11 +211,11 @@
           document.getElementById('shop-address').innerText = shopData ? shopData.address : 'ตรวจสอบรหัสร้านในระบบ';
 
           // ทาสีตามธีมที่กำหนด
-          if(shopData.theme_color) applyTheme(shopData.theme_color);
+          if (shopData && shopData.theme_color) applyTheme(shopData.theme_color);
 
           renderMenus();
           renderTables();
-          checkLatestOrder(); // ดึงสถานะ Grab
+          checkLatestOrder();
         }
       } catch (err) {
         console.error(err);
@@ -370,18 +384,21 @@
       orderType = type;
       const deliveryBtn = document.getElementById('type-delivery');
       const pickupBtn = document.getElementById('type-pickup');
+      const addressSec = document.getElementById('delivery-address-section');
       const themeColor = shopData?.theme_color || '#059669';
 
-      if (type === 'ส่งถึงบ้าน') {
-        deliveryBtn.className = 'order-type-btn py-2 rounded-lg border-2 bg-green-50 text-green-700 font-medium text-sm border-2';
+      if (type === 'จัดส่งถึงบ้าน') {
+        deliveryBtn.className = 'order-type-btn py-2 rounded-lg border-2 bg-green-50 text-green-700 font-medium text-sm';
         deliveryBtn.style.borderColor = themeColor;
         pickupBtn.className = 'order-type-btn py-2 rounded-lg border-2 border-gray-200 text-gray-600 font-medium text-sm';
         document.getElementById('delivery-fee-row').classList.remove('hidden');
+        addressSec.classList.remove('hidden');
       } else {
-        pickupBtn.className = 'order-type-btn py-2 rounded-lg border-2 bg-green-50 text-green-700 font-medium text-sm border-2';
+        pickupBtn.className = 'order-type-btn py-2 rounded-lg border-2 bg-green-50 text-green-700 font-medium text-sm';
         pickupBtn.style.borderColor = themeColor;
         deliveryBtn.className = 'order-type-btn py-2 rounded-lg border-2 border-gray-200 text-gray-600 font-medium text-sm';
         document.getElementById('delivery-fee-row').classList.add('hidden');
+        addressSec.classList.add('hidden');
       }
       renderCheckoutItems();
     }
@@ -414,70 +431,102 @@
       }
 
       container.innerHTML = html;
-      const fee = (orderType === 'ส่งถึงบ้าน' && shopData) ? Number(shopData.base_fee || 0) : 0;
-      
       document.getElementById('summary-food').innerText = foodTotal;
-      document.getElementById('summary-fee').innerText = fee;
-      document.getElementById('summary-total').innerText = foodTotal + fee;
+      document.getElementById('summary-total').innerText = foodTotal;
     }
 
-    // ระบบสั่งอาหาร
+    // ระบบสั่งอาหาร: บันทึกลง Google Sheets + เด้งเข้าแชท LINE พร้อมข้อความออเดอร์
     async function submitOrder() {
       const name = document.getElementById('cust-name').value.trim();
       const phone = document.getElementById('cust-phone').value.trim();
+      const address = document.getElementById('cust-address').value.trim();
+      const mapLink = document.getElementById('cust-map-link').value.trim();
+
       if (!name || !phone) return alert('กรุณากรอกชื่อและเบอร์โทร');
+      if (orderType === 'จัดส่งถึงบ้าน' && !address) return alert('กรุณากรอกที่อยู่จัดส่ง');
 
       const btn = document.getElementById('btn-submit-order');
       btn.disabled = true;
-      btn.innerText = 'กำลังส่งออเดอร์...';
+      btn.innerText = 'กำลังบันทึกและเปิด LINE...';
 
-      let itemsText = [];
+      let itemsForSheet = [];
+      let itemsForLine = [];
       let foodTotal = 0;
-      for (let itemName in cart) {
-        itemsText.push(`${itemName} x${cart[itemName].qty}`);
-        foodTotal += cart[itemName].price * cart[itemName].qty;
-      }
-      const fee = (orderType === 'ส่งถึงบ้าน' && shopData) ? Number(shopData.base_fee || 0) : 0;
 
+      for (let itemName in cart) {
+        const item = cart[itemName];
+        const sum = item.price * item.qty;
+        itemsForSheet.push(`${itemName} x${item.qty}`);
+        itemsForLine.push(`• ${itemName} x${item.qty} = ${sum} ฿`);
+        foodTotal += sum;
+      }
+
+      // สร้างข้อความสำหรับส่งเข้าแชท LINE (รูปแบบตรงกับในรูป)
+      const shopName = shopData?.shop_name || 'ร้านค้า';
+      const lineLines = [
+        `🧾 ออเดอร์จาก ${shopName}`,
+        `ประเภท: ${orderType === 'จัดส่งถึงบ้าน' ? '🛵 จัดส่งถึงบ้าน' : '🏪 รับที่ร้าน'}`,
+        `--- รายการอาหาร ---`,
+        ...itemsForLine,
+        `ค่าอาหาร: ${foodTotal} ฿`
+      ];
+
+      if (orderType === 'จัดส่งถึงบ้าน') {
+        lineLines.push(`ค่าจัดส่ง: รอร้านคำนวณจากลิงก์แผนที่`);
+        lineLines.push(`💰 ยอดค่าอาหาร (ยังไม่รวมค่าส่ง): ${foodTotal} ฿`);
+        lineLines.push(`ที่อยู่จัดส่ง: ${address}`);
+        if (mapLink) lineLines.push(`ลิงก์จุดส่งลูกค้า: ${mapLink}`);
+        if (SHOP_MAP_LINK) lineLines.push(`ลิงก์ร้าน (เทียบระยะทาง): ${SHOP_MAP_LINK}`);
+      } else {
+        lineLines.push(`💰 ยอดรวมสุทธิ: ${foodTotal} ฿`);
+      }
+
+      lineLines.push(`ผู้ติดต่อ: ${name} (${phone})`);
+      const lineMessage = lineLines.join('\n');
+
+      // 1. บันทึกลง Google Sheets (ส่งแบบ background ไม่ให้ค้างถ้าเน็ตช้า)
       try {
-        const res = await fetch(API_URL, {
+        await fetch(API_URL, {
           method: 'POST',
           body: JSON.stringify({
             shop_id: SHOP_ID,
             branch_id: BRANCH_ID,
-            items: itemsText.join(', '),
-            delivery_fee: fee,
-            total: foodTotal + fee,
+            items: itemsForSheet.join(', '),
+            delivery_fee: 0,
+            total: foodTotal,
             distance_km: 0,
             order_type: orderType,
             cust_name: name,
             cust_phone: phone
           })
         });
-        const result = await res.json();
-        if (result.status === 'success') {
-          alert(`สั่งอาหารสำเร็จ! รหัสออเดอร์: ${result.order_id}`);
-          cart = {};
-          updateCartUI();
-          closeCheckout();
-          checkLatestOrder(); // อัปเดตแถบ Grab
-        }
       } catch (err) {
-        alert('เกิดข้อผิดพลาดในการส่งข้อมูล');
-      } finally {
-        btn.disabled = false;
-        btn.innerText = 'ยืนยันการสั่งอาหาร';
+        console.error('บันทึกลง Sheets ไม่สำเร็จ:', err);
       }
+
+      // 2. เคลียร์ตะกร้าและเปิดแชท LINE พร้อมข้อความสรุปออเดอร์
+      cart = {};
+      updateCartUI();
+      closeCheckout();
+      btn.disabled = false;
+      btn.innerText = 'ยืนยันและส่งออเดอร์เข้า LINE';
+
+      const lineUrl = `https://line.me/R/oaMessage/${LINE_OA_ID}/?${encodeURIComponent(lineMessage)}`;
+      window.location.href = lineUrl;
     }
 
     // ดึงสถานะออเดอร์มาโชว์บนแถบ Grab
     async function checkLatestOrder() {
-      const res = await fetch(`${API_URL}?action=orders&shop=${SHOP_ID}&branch=${BRANCH_ID}`);
-      const data = await res.json();
-      if (data.orders && data.orders.length > 0) {
-        const latest = data.orders[0]; // ออเดอร์ล่าสุด
-        document.getElementById('status-tracker').classList.remove('hidden');
-        renderTracker(latest.status);
+      try {
+        const res = await fetch(`${API_URL}?action=orders&shop=${SHOP_ID}&branch=${BRANCH_ID}`);
+        const data = await res.json();
+        if (data.orders && data.orders.length > 0) {
+          const latest = data.orders[0];
+          document.getElementById('status-tracker').classList.remove('hidden');
+          renderTracker(latest.status);
+        }
+      } catch (err) {
+        console.error(err);
       }
     }
 
@@ -485,7 +534,7 @@
     function renderTracker(currentStatus) {
       const themeColor = shopData?.theme_color || '#059669';
       const activeIdx = ALL_STEPS.indexOf(currentStatus);
-      if(activeIdx === -1) return;
+      if (activeIdx === -1) return;
 
       const stepsHtml = ALL_STEPS.map((step, idx) => {
         return `
