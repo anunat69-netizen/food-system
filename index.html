@@ -44,7 +44,7 @@
     <div class="card">
       <h3 style="margin:0 0 8px;">คำนวณค่าจัดส่ง</h3>
       <button class="btn-block btn-blue" onclick="calcDistance()">📍 กดเพื่อคำนวณระยะทาง & ค่าส่งจากฉัน</button>
-      <p id="distance-info" style="font-size:14px; margin:8px 0 0; color:#52525b;">ยังไม่ได้คำนวณระยะทาง (คิดค่าส่ง 0 บาท)</p>
+      <p id="distance-info" style="font-size:14px; margin:8px 0 0; color:#52525b;">ยังไม่ได้คำนวณระยะทาง (ส่งฟรี 1.5 กม. แรก)</p>
     </div>
 
     <!-- ช่องกรอกข้อมูลสำหรับส่งเข้า LINE -->
@@ -93,9 +93,10 @@
     // =====================================================================
     // ตั้งค่าระบบ
     // =====================================================================
-    const API_URL = 'const API_URL = 'https://script.google.com/macros/s/AKfycbwaiCP3ORGPIb-I2L-2OOZ-qkDrFIrrCgN9KleQjWf46pnnASKJVClfwKtD1o_ojZ5J/exec';
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwaiCP3ORGPIb-I2L-2OOZ-qkDrFIrrCgN9KleQjWf46pnnASKJVClfwKtD1o_ojZ5J/exec';
     const DEFAULT_LINE_OA = '@603atvqb'; 
     const SHOP_MAP_LINK = 'https://maps.app.goo.gl/SQN5xq5KQNMbCMgT6?g_st=ic';
+    const FREE_KM = 1.5; // ส่งฟรี 1.5 กม. แรก
 
     const params = new URLSearchParams(window.location.search);
     const shopId = params.get('shop') || 'S01';
@@ -182,20 +183,27 @@
       document.getElementById('order-btn').disabled = foodTotal === 0;
     }
 
-    // คำนวณระยะทาง
+    // คำนวณระยะทาง (คูณ 1.3 ชดเชยถนนจริง + ส่งฟรี 1.5 กม. แรก)
     function calcDistance() {
       if (!navigator.geolocation) return alert('อุปกรณ์ไม่รองรับ GPS');
       document.getElementById('distance-info').textContent = 'กำลังค้นหาตำแหน่ง...';
       navigator.geolocation.getCurrentPosition(pos => {
-        const lat1 = shop.lat, lon1 = shop.lng;
+        const lat1 = Number(shop.lat), lon1 = Number(shop.lng);
         const lat2 = pos.coords.latitude, lon2 = pos.coords.longitude;
         const R = 6371;
         const dLat = (lat2 - lat1) * Math.PI / 180;
         const dLon = (lon2 - lon1) * Math.PI / 180;
         const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
-        distanceKm = Number((R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a))).toFixed(1));
-        deliveryFee = Math.round(Number(shop.base_fee || 0) + (distanceKm * Number(shop.per_km || shop.per_km_fee || 0)));
-        document.getElementById('distance-info').textContent = `ระยะทางประมาณ ${distanceKm} กม. | ค่าส่ง ${deliveryFee} บาท`;
+        const straightKm = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+
+        distanceKm = Number((straightKm * 1.3).toFixed(1));
+        const billableKm = Math.max(0, distanceKm - FREE_KM);
+        deliveryFee = billableKm === 0
+          ? 0
+          : Math.round(Number(shop.base_fee || 0) + (billableKm * Number(shop.per_km || shop.per_km_fee || 0)));
+
+        const feeText = deliveryFee === 0 ? 'ส่งฟรี (อยู่ในระยะ 1.5 กม.)' : `ค่าส่ง ${deliveryFee} บาท`;
+        document.getElementById('distance-info').textContent = `ระยะทางประมาณ ${distanceKm} กม. | ${feeText}`;
         updateTotals();
       }, () => {
         document.getElementById('distance-info').textContent = 'ไม่สามารถดึงตำแหน่งได้ กรุณาเปิดสิทธิ์ GPS';
@@ -240,14 +248,18 @@
       const shopName = shop.shop_name || 'ร้านค้า';
       const targetLineId = shop.line_id || DEFAULT_LINE_OA;
 
+      const feeLine = distanceKm === 0
+        ? `ค่าจัดส่ง: รอร้านคำนวณจากลิงก์แผนที่`
+        : (deliveryFee === 0 ? `ค่าจัดส่ง (${distanceKm} กม.): ส่งฟรี` : `ค่าจัดส่ง (${distanceKm} กม.): ${deliveryFee} ฿`);
+
       const lineLines = [
         `🧾 ออเดอร์จาก ${shopName}`,
         `ประเภท: 🛵 จัดส่งถึงบ้าน`,
         `--- รายการอาหาร ---`,
         ...itemsForLine,
         `ค่าอาหาร: ${foodTotal} ฿`,
-        deliveryFee > 0 ? `ค่าจัดส่ง (${distanceKm} กม.): ${deliveryFee} ฿` : `ค่าจัดส่ง: รอร้านคำนวณจากลิงก์แผนที่`,
-        deliveryFee > 0 ? `💰 ยอดรวมสุทธิ: ${grandTotal} ฿` : `💰 ยอดค่าอาหาร (ยังไม่รวมค่าส่ง): ${foodTotal} ฿`
+        feeLine,
+        `💰 ยอดรวมสุทธิ: ${grandTotal} ฿`
       ];
 
       if (custAddress) lineLines.push(`ที่อยู่จัดส่ง: ${custAddress}`);
