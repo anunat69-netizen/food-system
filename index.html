@@ -91,10 +91,11 @@
 
   <script>
     // =====================================================================
-    // ตั้งค่าระบบทั้งหมด
+    // ตั้งค่าระบบ
     // =====================================================================
-    const API_URL = 'https://script.google.com/macros/s/AKfycbwaiCP3ORGPIb-I2L-2OOZ-qkDrFIrrCgN9KleQjWf46pnnASKJVClfwKtD1o_ojZ5J/exec';
-    const LINE_OA_ID = '@603atvqb';
+    const API_URL = 'ใส่ลิงก์ /exec ของคุณตรงนี้';
+    // ID LINE OA สำรอง กรณีไม่ได้ระบุในชีต
+    const DEFAULT_LINE_OA = '@603atvqb'; 
     const SHOP_MAP_LINK = 'https://maps.app.goo.gl/SQN5xq5KQNMbCMgT6?g_st=ic';
 
     const params = new URLSearchParams(window.location.search);
@@ -108,7 +109,7 @@
     let distanceKm = 0;
     let deliveryFee = 0;
 
-    // ตรวจสอบว่าเป็นโหมดลูกค้า หรือ โหมดเครื่อง POS
+    // ตรวจสอบโหมด
     if (mode === 'pos') {
       document.getElementById('customer-view').style.display = 'none';
       document.getElementById('pos-view').style.display = 'block';
@@ -125,7 +126,8 @@
         if (data.shop) {
           shop = data.shop;
           document.getElementById('shop-name').textContent = shop.shop_name;
-          document.getElementById('shop-contact').textContent = `โทร: ${shop.phone || '-'} | LINE: ${shop.line || LINE_OA_ID}`;
+          const displayLine = shop.line_id || DEFAULT_LINE_OA;
+          document.getElementById('shop-contact').textContent = `โทร: ${shop.phone || '-'} | LINE: ${displayLine}`;
           if (shop.logo_url) {
             const logo = document.getElementById('shop-logo');
             logo.src = shop.logo_url;
@@ -175,7 +177,7 @@
       document.getElementById('order-btn').disabled = foodTotal === 0;
     }
 
-    // สูตรคำนวณระยะทาง GPS (Haversine formula)
+    // คำนวณระยะทาง
     function calcDistance() {
       if (!navigator.geolocation) return alert('อุปกรณ์ไม่รองรับ GPS');
       document.getElementById('distance-info').textContent = 'กำลังค้นหาตำแหน่ง...';
@@ -195,7 +197,7 @@
       });
     }
 
-    // สร้าง QR Code พร้อมเพย์ตามยอดจริง
+    // สร้าง QR Code
     function showQR() {
       const foodTotal = menus.reduce((sum, item) => sum + ((cart[item.menu_name] || 0) * item.price), 0);
       const grandTotal = foodTotal + deliveryFee;
@@ -206,7 +208,7 @@
       document.getElementById('qr-box').style.display = 'block';
     }
 
-    // บันทึกลง Google Sheets แบบเบื้องหลัง + เด้งเปิดแชท LINE ทันที
+    // บันทึกและเด้งเข้า LINE แยกตามสาขา
     function submitOrder() {
       const custName = document.getElementById('cust-name').value.trim();
       const custPhone = document.getElementById('cust-phone').value.trim();
@@ -231,8 +233,9 @@
 
       const grandTotal = foodTotal + deliveryFee;
       const shopName = shop.shop_name || 'ร้านค้า';
+      // ดึง LINE ID ของสาขานั้นๆ มาใช้งาน
+      const targetLineId = shop.line_id || DEFAULT_LINE_OA;
 
-      // จัดรูปแบบข้อความออเดอร์สำหรับส่งเข้า LINE
       const lineLines = [
         `🧾 ออเดอร์จาก ${shopName}`,
         `ประเภท: 🛵 จัดส่งถึงบ้าน`,
@@ -249,9 +252,9 @@
       if (custName || custPhone) lineLines.push(`ผู้ติดต่อ: ${custName}${custPhone ? ' (' + custPhone + ')' : ''}`);
 
       const lineMessage = lineLines.join('\n');
-      const lineUrl = `https://line.me/R/oaMessage/${LINE_OA_ID}/?${encodeURIComponent(lineMessage)}`;
+      const lineUrl = `https://line.me/R/oaMessage/${targetLineId}/?${encodeURIComponent(lineMessage)}`;
 
-      // 1. บันทึกลง Google Sheets แบบเบื้องหลัง (ใช้ keepalive ไม่รอจนเบราว์เซอร์บล็อก)
+      // 1. บันทึกลง Sheets
       fetch(API_URL, {
         method: 'POST',
         keepalive: true,
@@ -273,11 +276,11 @@
       document.getElementById('qr-box').style.display = 'none';
       renderMenus();
 
-      // 3. สั่งเปิดแอป LINE ทันทีในจังหวะที่กดปุ่ม
+      // 3. เปิด LINE สาขานั้นๆ
       window.location.href = lineUrl;
     }
 
-    // ===== ฟังก์ชันฝั่งเครื่อง POS =====
+    // ฟังก์ชันฝั่ง POS
     async function loadOrders() {
       const res = await fetch(`${API_URL}?action=orders&shop=${shopId}&branch=${branchId}`);
       const data = await res.json();
