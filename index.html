@@ -93,8 +93,7 @@
     // =====================================================================
     // ตั้งค่าระบบ
     // =====================================================================
-    const API_URL = 'ใส่ลิงก์ /exec ของคุณตรงนี้';
-    // ID LINE OA สำรอง กรณีไม่ได้ระบุในชีต
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwaiCP3ORGPIb-I2L-2OOZ-qkDrFIrrCgN9KleQjWf46pnnASKJVClfwKtD1o_ojZ5J/exec';
     const DEFAULT_LINE_OA = '@603atvqb'; 
     const SHOP_MAP_LINK = 'https://maps.app.goo.gl/SQN5xq5KQNMbCMgT6?g_st=ic';
 
@@ -145,11 +144,17 @@
       document.getElementById('menu-list').innerHTML = menus.map((item, idx) => {
         const qty = cart[item.menu_name] || 0;
         const ok = item.status === 'พร้อมขาย';
+        const imgHtml = item.image_url
+          ? `<img src="${item.image_url}" style="width:64px; height:64px; object-fit:cover; border-radius:8px; flex-shrink:0;" onerror="this.style.display='none'">`
+          : '';
         return `
-          <div class="card row">
-            <div>
-              <div style="font-weight:bold;">${item.menu_name} ${ok ? '' : '<span style="color:red;">(หมด)</span>'}</div>
-              <div style="color:#ea580c; font-size:14px;">${item.price} บาท</div>
+          <div class="card row" style="gap:10px;">
+            <div style="display:flex; align-items:center; gap:10px; flex:1;">
+              ${imgHtml}
+              <div>
+                <div style="font-weight:bold;">${item.menu_name} ${ok ? '' : '<span style="color:red;">(หมด)</span>'}</div>
+                <div style="color:#ea580c; font-size:14px;">${item.price} บาท</div>
+              </div>
             </div>
             <div style="display:flex; align-items:center; gap:8px;">
               <button class="btn-qty" onclick="changeQty(${idx}, -1)" ${qty === 0 ? 'disabled' : ''}>-</button>
@@ -233,7 +238,6 @@
 
       const grandTotal = foodTotal + deliveryFee;
       const shopName = shop.shop_name || 'ร้านค้า';
-      // ดึง LINE ID ของสาขานั้นๆ มาใช้งาน
       const targetLineId = shop.line_id || DEFAULT_LINE_OA;
 
       const lineLines = [
