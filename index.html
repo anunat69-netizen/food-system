@@ -177,15 +177,13 @@
 
   <script>
     // =====================================================================
-    // ⚠️ 1. วาง URL เว็บแอป (/exec) ของ Google Apps Script ตรงนี้
+    // ตั้งค่าระบบทั้งหมด (ใส่ค่าให้ครบเรียบร้อยแล้ว)
     // =====================================================================
-    const API_URL = 'https://script.google.com/macros/s/AKfycbzu6mNXyrMPoHr_0We3TBo7Wai2PvnIVdXMp07a-Joy4lnfD0OIxpR698J34FdUgUBt/exec';
-    
-    // ⚠️ 2. ตั้งค่ารหัสร้าน และ LINE OA ของร้าน
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwaiCP3ORGPIb-I2L-2OOZ-qkDrFIrrCgN9KleQjWf46pnnASKJVClfwKtD1o_ojZ5J/exec';
     const SHOP_ID = 'S01';
     const BRANCH_ID = 'B01';
-    const LINE_OA_ID = '@603atvqb'; // ไอดี LINE OA จาก QR Code ของคุณ
-    const SHOP_MAP_LINK = 'https://maps.app.goo.gl/SQN5xq5KQNMbCMgT6?g_st=ic'; // ใส่ลิงก์ Google Maps ของร้าน (ถ้ามี)
+    const LINE_OA_ID = '@603atvqb';
+    const SHOP_MAP_LINK = 'https://maps.app.goo.gl/SQN5xq5KQNMbCMgT6?g_st=ic';
 
     let shopData = null;
     let menus = [];
@@ -210,7 +208,6 @@
           document.getElementById('shop-name').innerText = shopData ? shopData.shop_name : 'ไม่พบร้านค้า';
           document.getElementById('shop-address').innerText = shopData ? shopData.address : 'ตรวจสอบรหัสร้านในระบบ';
 
-          // ทาสีตามธีมที่กำหนด
           if (shopData && shopData.theme_color) applyTheme(shopData.theme_color);
 
           renderMenus();
@@ -435,8 +432,8 @@
       document.getElementById('summary-total').innerText = foodTotal;
     }
 
-    // ระบบสั่งอาหาร: บันทึกลง Google Sheets + เด้งเข้าแชท LINE พร้อมข้อความออเดอร์
-    async function submitOrder() {
+    // ระบบสั่งอาหาร: บันทึกลง Google Sheets + เด้งเข้าแชท LINE ทันที
+    function submitOrder() {
       const name = document.getElementById('cust-name').value.trim();
       const phone = document.getElementById('cust-phone').value.trim();
       const address = document.getElementById('cust-address').value.trim();
@@ -444,10 +441,6 @@
 
       if (!name || !phone) return alert('กรุณากรอกชื่อและเบอร์โทร');
       if (orderType === 'จัดส่งถึงบ้าน' && !address) return alert('กรุณากรอกที่อยู่จัดส่ง');
-
-      const btn = document.getElementById('btn-submit-order');
-      btn.disabled = true;
-      btn.innerText = 'กำลังบันทึกและเปิด LINE...';
 
       let itemsForSheet = [];
       let itemsForLine = [];
@@ -461,7 +454,7 @@
         foodTotal += sum;
       }
 
-      // สร้างข้อความสำหรับส่งเข้าแชท LINE (รูปแบบตรงกับในรูป)
+      // สร้างข้อความสำหรับส่งเข้าแชท LINE
       const shopName = shopData?.shop_name || 'ร้านค้า';
       const lineLines = [
         `🧾 ออเดอร์จาก ${shopName}`,
@@ -483,35 +476,31 @@
 
       lineLines.push(`ผู้ติดต่อ: ${name} (${phone})`);
       const lineMessage = lineLines.join('\n');
+      const lineUrl = `https://line.me/R/oaMessage/${LINE_OA_ID}/?${encodeURIComponent(lineMessage)}`;
 
-      // 1. บันทึกลง Google Sheets (ส่งแบบ background ไม่ให้ค้างถ้าเน็ตช้า)
-      try {
-        await fetch(API_URL, {
-          method: 'POST',
-          body: JSON.stringify({
-            shop_id: SHOP_ID,
-            branch_id: BRANCH_ID,
-            items: itemsForSheet.join(', '),
-            delivery_fee: 0,
-            total: foodTotal,
-            distance_km: 0,
-            order_type: orderType,
-            cust_name: name,
-            cust_phone: phone
-          })
-        });
-      } catch (err) {
-        console.error('บันทึกลง Sheets ไม่สำเร็จ:', err);
-      }
+      // 1. บันทึกลง Google Sheets แบบเบื้องหลัง (ใช้ keepalive ไม่รอจนเบราว์เซอร์บล็อก)
+      fetch(API_URL, {
+        method: 'POST',
+        keepalive: true,
+        body: JSON.stringify({
+          shop_id: SHOP_ID,
+          branch_id: BRANCH_ID,
+          items: itemsForSheet.join(', '),
+          delivery_fee: 0,
+          total: foodTotal,
+          distance_km: 0,
+          order_type: orderType,
+          cust_name: name,
+          cust_phone: phone
+        })
+      }).catch(err => console.error('Sheets Error:', err));
 
-      // 2. เคลียร์ตะกร้าและเปิดแชท LINE พร้อมข้อความสรุปออเดอร์
+      // 2. เคลียร์ตะกร้า
       cart = {};
       updateCartUI();
       closeCheckout();
-      btn.disabled = false;
-      btn.innerText = 'ยืนยันและส่งออเดอร์เข้า LINE';
 
-      const lineUrl = `https://line.me/R/oaMessage/${LINE_OA_ID}/?${encodeURIComponent(lineMessage)}`;
+      // 3. สั่งเปิดแอป LINE ทันทีในจังหวะที่กดปุ่ม
       window.location.href = lineUrl;
     }
 
