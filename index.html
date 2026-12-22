@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ระบบสั่งอาหาร & POS</title>
 
-  <!-- เชื่อมต่อเซิร์ฟเวอร์ล่วงหน้าเพื่อความเร็วสูงสุด -->
   <link rel="preconnect" href="https://script.google.com">
   <link rel="preconnect" href="https://script.googleusercontent.com">
   <link rel="preconnect" href="https://i.ibb.co">
@@ -81,7 +80,7 @@
   </div>
 
   <script>
-    const API_URL = 'https://script.google.com/macros/s/AKfycbzu6mNXyrMPoHr_0We3TBo7Wai2PvnIVdXMp07a-Joy4lnfD0OIxpR698J34FdUgUBt/exec';
+    const API_URL = 'https://script.google.com/macros/s/AKfycbxvmFPrLnlcbI2-zN5dPVaew0JjazezJP2wmasKT2uVsHOQ00cKxYyTwCEXzBRr9_X8/exec';
 
     const params = new URLSearchParams(window.location.search);
     const shopId = params.get('shop') || 'S01';
@@ -94,7 +93,6 @@
     let distanceKm = 0;
     let deliveryFee = 0;
 
-    // ตรวจสอบว่าเป็นโหมดลูกค้า หรือ โหมดเครื่อง POS
     if (mode === 'pos') {
       document.getElementById('customer-view').style.display = 'none';
       document.getElementById('pos-view').style.display = 'block';
@@ -108,17 +106,20 @@
       const cacheKey = `shop_data_${shopId}_${branchId}`;
       const cached = localStorage.getItem(cacheKey);
 
-      // 1. แสดงข้อมูลเก่าจากเครื่องทันทีใน 0.1 วินาที (ถ้าเคยเปิดแล้ว)
       if (cached) {
         try {
           applyShopData(JSON.parse(cached));
         } catch (e) {}
       }
 
-      // 2. ดึงข้อมูลล่าสุดจาก Google Sheets เบื้องหลังแล้วอัปเดตทับ
       try {
-        const res = await fetch(`${API_URL}?shop=${shopId}&branch=${branchId}`);
+        // เติม nocache=1 เพื่อดึงข้อมูลล่าสุดจาก Apps Script ทันทีหลังเปลี่ยน URL
+        const res = await fetch(`${API_URL}?shop=${shopId}&branch=${branchId}&nocache=1`);
         const data = await res.json();
+        if (data.status === 'suspended') {
+          document.getElementById('shop-name').textContent = data.message || 'ร้านปิดปรับปรุงชั่วคราว';
+          return;
+        }
         if (data.shop) {
           localStorage.setItem(cacheKey, JSON.stringify(data));
           applyShopData(data);
@@ -132,11 +133,15 @@
       if (data.shop) {
         shop = data.shop;
         document.getElementById('shop-name').textContent = shop.shop_name;
-        document.getElementById('shop-contact').textContent = `โทร: ${shop.phone || '-'} | LINE: ${shop.line_id || shop.line || '-'}`;
+        const cleanPhone = String(shop.phone || '-').replace(/^'+/, '').trim();
+        const cleanLine = String(shop.line_id || shop.line || '-').replace(/^'+/, '').trim();
+        document.getElementById('shop-contact').textContent = `โทร: ${cleanPhone} | LINE: ${cleanLine}`;
         if (shop.logo_url) {
           const logo = document.getElementById('shop-logo');
-          if (logo.src !== shop.logo_url) logo.src = shop.logo_url;
+          const fastLogoUrl = `https://wsrv.nl/?url=${encodeURIComponent(shop.logo_url)}&w=160&h=160&fit=cover&output=webp&q=80`;
+          if (logo.src !== fastLogoUrl) logo.src = fastLogoUrl;
           logo.style.display = 'inline-block';
+          logo.onerror = function() { this.style.display = 'none'; };
         }
       }
       menus = data.menus || [];
@@ -147,13 +152,11 @@
       document.getElementById('menu-list').innerHTML = menus.map((item, idx) => {
         const qty = cart[item.menu_name] || 0;
         const ok = item.status === 'พร้อมขาย';
-        
-        // ย่อและแปลงรูปอัตโนมัติผ่าน wsrv.nl เพื่อให้โหลดไวเท่ากันทุกรูป
         const fastImgUrl = item.image_url
           ? `https://wsrv.nl/?url=${encodeURIComponent(item.image_url)}&w=160&h=160&fit=cover&output=webp&q=80`
           : '';
         const imgTag = fastImgUrl
-          ? `<img class="menu-img" src="${fastImgUrl}" decoding="async" fetchpriority="high" alt="${item.menu_name}">`
+          ? `<img class="menu-img" src="${fastImgUrl}" decoding="async" fetchpriority="high" alt="${item.menu_name}" onerror="this.style.display='none'">`
           : '';
 
         return `
@@ -191,7 +194,6 @@
       document.getElementById('order-btn').disabled = foodTotal === 0;
     }
 
-    // สูตรคำนวณระยะทาง GPS (Haversine formula)
     function calcDistance() {
       if (!navigator.geolocation) return alert('อุปกรณ์ไม่รองรับ GPS');
       document.getElementById('distance-info').textContent = 'กำลังค้นหาตำแหน่ง...';
@@ -212,13 +214,13 @@
       });
     }
 
-    // สร้าง QR Code พร้อมเพย์ตามยอดจริง
     function showQR() {
       const foodTotal = menus.reduce((sum, item) => sum + ((cart[item.menu_name] || 0) * item.price), 0);
       const grandTotal = foodTotal + deliveryFee;
-      if (!shop.promptpay) return alert('ร้านยังไม่ได้ตั้งค่าเบอร์พร้อมเพย์ใน Shop');
+      const cleanPromptpay = String(shop.promptpay || shop.PromptPay || '').replace(/\D/g, '');
+      if (!cleanPromptpay) return alert('ร้านยังไม่ได้ตั้งค่าเบอร์พร้อมเพย์ในชีต Shops (คอลัมน์ F)');
       if (grandTotal <= 0) return alert('กรุณาเลือกเมนูก่อน');
-      document.getElementById('qr-img').src = `https://promptpay.io/${shop.promptpay}/${grandTotal}.png`;
+      document.getElementById('qr-img').src = `https://promptpay.io/${cleanPromptpay}/${grandTotal}.png`;
       document.getElementById('qr-box').style.display = 'block';
     }
 
@@ -249,7 +251,6 @@
       renderMenus();
     }
 
-    // ===== ฟังก์ชันฝั่งเครื่อง POS =====
     async function loadOrders() {
       const res = await fetch(`${API_URL}?action=orders&shop=${shopId}&branch=${branchId}`);
       const data = await res.json();
