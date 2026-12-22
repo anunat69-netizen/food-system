@@ -10,7 +10,6 @@
   <link rel="preconnect" href="https://script.googleusercontent.com">
   <link rel="preconnect" href="https://i.ibb.co">
   <link rel="preconnect" href="https://promptpay.io">
-  <link rel="preconnect" href="https://wsrv.nl">
 
   <style>
     * { box-sizing: border-box; font-family: sans-serif; }
@@ -157,12 +156,9 @@
         const qty = cart[item.menu_name] || 0;
         const ok = item.status === 'พร้อมขาย';
         const safeName = escapeHtml(item.menu_name);
-        
-        const fastImgUrl = item.image_url
-          ? `https://wsrv.nl/?url=${encodeURIComponent(item.image_url)}&w=160&h=160&fit=cover&output=webp&q=80`
-          : '';
-        const imgTag = fastImgUrl
-          ? `<img class="menu-img" src="${fastImgUrl}" decoding="async" fetchpriority="high" alt="${safeName}">`
+
+        const imgTag = item.image_url
+          ? `<img class="menu-img" src="${escapeHtml(item.image_url)}" loading="lazy" decoding="async" fetchpriority="low" alt="${safeName}" onerror="this.style.display='none'">`
           : '';
 
         return `
