@@ -5,12 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ระบบสั่งอาหาร & POS</title>
 
-  <!-- เชื่อมต่อเซิร์ฟเวอร์ล่วงหน้าเพื่อความเร็วสูงสุด -->
   <link rel="preconnect" href="https://script.google.com">
   <link rel="preconnect" href="https://script.googleusercontent.com">
   <link rel="preconnect" href="https://i.ibb.co">
   <link rel="preconnect" href="https://promptpay.io">
-  <link rel="preconnect" href="https://wsrv.nl">
 
   <style>
     * { box-sizing: border-box; font-family: sans-serif; }
@@ -41,7 +39,7 @@
   <!-- หน้าจอลูกค้าสั่งอาหาร -->
   <div id="customer-view">
     <div class="header">
-      <img id="shop-logo" class="logo" src="" decoding="async" fetchpriority="high" style="display:none;">
+      <img id="shop-logo" class="logo" src="" decoding="async" fetchpriority="high" style="display:none;" onerror="this.style.display='none'">
       <h2 id="shop-name" style="margin:0;">กำลังโหลด...</h2>
       <p id="shop-contact" style="margin:4px 0 0; font-size:13px; color:#d4d4d8;"></p>
     </div>
@@ -94,7 +92,6 @@
     let distanceKm = 0;
     let deliveryFee = 0;
 
-    // ตรวจสอบว่าเป็นโหมดลูกค้า หรือ โหมดเครื่อง POS
     if (mode === 'pos') {
       document.getElementById('customer-view').style.display = 'none';
       document.getElementById('pos-view').style.display = 'block';
@@ -108,14 +105,12 @@
       const cacheKey = `shop_data_${shopId}_${branchId}`;
       const cached = localStorage.getItem(cacheKey);
 
-      // 1. แสดงข้อมูลเก่าจากเครื่องทันทีใน 0.1 วินาที (ถ้าเคยเปิดแล้ว)
       if (cached) {
         try {
           applyShopData(JSON.parse(cached));
         } catch (e) {}
       }
 
-      // 2. ดึงข้อมูลล่าสุดจาก Google Sheets เบื้องหลังแล้วอัปเดตทับ
       try {
         const res = await fetch(`${API_URL}?shop=${shopId}&branch=${branchId}`);
         const data = await res.json();
@@ -133,9 +128,10 @@
         shop = data.shop;
         document.getElementById('shop-name').textContent = shop.shop_name;
         document.getElementById('shop-contact').textContent = `โทร: ${shop.phone || '-'} | LINE: ${shop.line_id || shop.line || '-'}`;
-        if (shop.logo_url) {
+        const logoUrl = (shop.logo_url || shop.logo || '').trim();
+        if (logoUrl) {
           const logo = document.getElementById('shop-logo');
-          if (logo.src !== shop.logo_url) logo.src = shop.logo_url;
+          if (logo.src !== logoUrl) logo.src = logoUrl;
           logo.style.display = 'inline-block';
         }
       }
@@ -148,12 +144,10 @@
         const qty = cart[item.menu_name] || 0;
         const ok = item.status === 'พร้อมขาย';
         
-        // ย่อและแปลงรูปอัตโนมัติผ่าน wsrv.nl เพื่อให้โหลดไวเท่ากันทุกรูป
-        const fastImgUrl = item.image_url
-          ? `https://wsrv.nl/?url=${encodeURIComponent(item.image_url)}&w=160&h=160&fit=cover&output=webp&q=80`
-          : '';
-        const imgTag = fastImgUrl
-          ? `<img class="menu-img" src="${fastImgUrl}" decoding="async" fetchpriority="high" alt="${item.menu_name}">`
+        // ดึงรูปตรง ๆ ไม่ต้องผ่าน wsrv.nl
+        const directImgUrl = (item.image_url || item.image || '').trim();
+        const imgTag = directImgUrl
+          ? `<img class="menu-img" src="${directImgUrl}" decoding="async" fetchpriority="high" alt="${item.menu_name}" onerror="this.style.display='none'">`
           : '';
 
         return `
@@ -191,7 +185,6 @@
       document.getElementById('order-btn').disabled = foodTotal === 0;
     }
 
-    // สูตรคำนวณระยะทาง GPS (Haversine formula)
     function calcDistance() {
       if (!navigator.geolocation) return alert('อุปกรณ์ไม่รองรับ GPS');
       document.getElementById('distance-info').textContent = 'กำลังค้นหาตำแหน่ง...';
@@ -212,7 +205,6 @@
       });
     }
 
-    // สร้าง QR Code พร้อมเพย์ตามยอดจริง
     function showQR() {
       const foodTotal = menus.reduce((sum, item) => sum + ((cart[item.menu_name] || 0) * item.price), 0);
       const grandTotal = foodTotal + deliveryFee;
@@ -249,7 +241,6 @@
       renderMenus();
     }
 
-    // ===== ฟังก์ชันฝั่งเครื่อง POS =====
     async function loadOrders() {
       const res = await fetch(`${API_URL}?action=orders&shop=${shopId}&branch=${branchId}`);
       const data = await res.json();
