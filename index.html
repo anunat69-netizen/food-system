@@ -5,11 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ระบบสั่งอาหาร & POS</title>
 
-  <link rel="preconnect" href="https://script.google.com">
-  <link rel="preconnect" href="https://script.googleusercontent.com">
-  <link rel="preconnect" href="https://i.ibb.co">
-  <link rel="preconnect" href="https://promptpay.io">
-
   <style>
     * { box-sizing: border-box; font-family: sans-serif; }
     body { margin: 0; padding: 16px; background: #f4f4f5; max-width: 520px; margin-inline: auto; }
@@ -50,12 +45,12 @@
     <div class="card">
       <h3 style="margin:0 0 8px;">คำนวณค่าจัดส่ง</h3>
       <button class="btn-block btn-blue" onclick="calcDistance()">📍 กดเพื่อคำนวณระยะทาง & ค่าส่งจากฉัน</button>
-      <p id="distance-info" style="font-size:14px; margin:8px 0 0; color:#52525b;">ยังไม่ได้คำนวณระยะทาง (คิดค่าส่ง 0 บาท)</p>
+      <p id="distance-info" style="font-size:14px; margin:8px 0 0; color:#52525b;">ยังไม่ได้คำนวณระยะทาง</p>
     </div>
 
     <div class="card">
       <div class="row"><span>ค่าอาหาร:</span><span id="food-price">0 บาท</span></div>
-      <div class="row" style="margin-top:4px;"><span>ค่าจัดส่ง:</span><span id="fee-price">0 บาท</span></div>
+      <div class="row"><span>ค่าจัดส่ง:</span><span id="fee-price">0 บาท</span></div>
       <hr style="border:none; border-top:1px dashed #d4d4d8; margin:8px 0;">
       <div class="row" style="font-size:18px; font-weight:bold;"><span>ยอดรวมสุทธิ:</span><span id="total-price">0 บาท</span></div>
 
@@ -66,8 +61,8 @@
       </div>
 
       <div style="margin-top: 14px;">
-        <label>ชื่อผู้รับ:</label>
-        <input type="text" id="cust-name" placeholder="กรอกชื่อลูกค้า">
+        <label>ชื่อผู้รับ (ลูกค้า):</label>
+        <input type="text" id="cust-name" placeholder="กรอกชื่อสำหรับจัดส่ง">
         <label>เบอร์โทรศัพท์:</label>
         <input type="tel" id="cust-phone" placeholder="กรอกเบอร์โทรติดต่อ">
       </div>
@@ -87,7 +82,8 @@
   </div>
 
   <script>
-    const API_URL = 'https://script.google.com/macros/s/AKfycbwxmFPrLnlcbl2-zN5dPVaew0JzazezJP2wmaskKT2uVsH0QQ0CKrTyTwCEXzBR_/exec';
+    // <<< เปลี่ยน URL ตรงนี้ให้ตรงกับที่ Deploy จาก Apps Script >>>
+    const API_URL = 'https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec';
 
     const params = new URLSearchParams(window.location.search);
     const shopId = params.get('shop') || 'S01';
@@ -103,31 +99,21 @@
     if (mode === 'pos') {
       document.getElementById('customer-view').style.display = 'none';
       document.getElementById('pos-view').style.display = 'block';
-      document.getElementById('pos-shop-label').textContent = `ร้าน: ${shopId} | สาขา: ${branchId}`;
+      document.getElementById('pos-shop-label').textContent = "ร้าน: " + shopId + " | สาขา: " + branchId;
       loadOrders();
     } else {
       loadShop();
     }
 
     async function loadShop() {
-      const cacheKey = `shop_data_${shopId}_${branchId}`;
-      const cached = localStorage.getItem(cacheKey);
-
-      if (cached) {
-        try {
-          applyShopData(JSON.parse(cached));
-        } catch (e) {}
-      }
-
       try {
-        const res = await fetch(`${API_URL}?shop=${shopId}&branch=${branchId}`);
+        const res = await fetch(API_URL + "?shop=" + shopId + "&branch=" + branchId);
         const data = await res.json();
         if (data.shop) {
-          localStorage.setItem(cacheKey, JSON.stringify(data));
           applyShopData(data);
         }
       } catch (e) {
-        console.log('อัปเดตข้อมูลไม่สำเร็จ:', e);
+        console.error("ดึงข้อมูลไม่สำเร็จ:", e);
       }
     }
 
@@ -135,15 +121,13 @@
       if (data.shop) {
         shop = data.shop;
         document.getElementById('shop-name').textContent = shop.shop_name;
-        document.getElementById('shop-contact').textContent = `โทร: ${shop.phone || '-'} | LINE: ${shop.line_id || shop.line || '-'}`;
+        document.getElementById('shop-contact').textContent = "โทร: " + (shop.phone || '-') + " | LINE: " + (shop.line_id || '-');
         
         const logoUrl = shop.logo_url || shop.logo || '';
         if (logoUrl) {
           const logo = document.getElementById('shop-logo');
           logo.src = logoUrl;
           logo.style.display = 'inline-block';
-        } else {
-          document.getElementById('shop-logo').style.display = 'none';
         }
       }
       menus = data.menus || [];
@@ -212,7 +196,7 @@
         document.getElementById('distance-info').textContent = "ระยะทางประมาณ " + distanceKm + " กม. | ค่าส่ง " + deliveryFee + " บาท";
         updateTotals();
       }, () => {
-        document.getElementById('distance-info').textContent = 'ไม่สามารถดึงตำแหน่งได้ กรุณาเปิดสิทธิ์ GPS';
+        document.getElementById('distance-info').textContent = 'ไม่สามารถดึงตำแหน่งได้';
       });
     }
 
@@ -229,7 +213,7 @@
         return;
       }
       
-      document.getElementById('qr-img').src = `https://promptpay.io/${shop.promptpay}/${grandTotal}.png`;
+      document.getElementById('qr-img').src = "https://promptpay.io/" + shop.promptpay + "/" + grandTotal + ".png";
       document.getElementById('qr-box').style.display = 'block';
     }
 
@@ -244,7 +228,7 @@
       const btn = document.getElementById('order-btn');
       btn.disabled = true;
       btn.textContent = 'กำลังส่งออเดอร์...';
-      const itemsText = Object.entries(cart).filter(([_, q]) => q > 0).map(([n, q]) => `${n} x${q}`).join(', ');
+      const itemsText = Object.entries(cart).filter(function(entry){ return entry[1] > 0; }).map(function(entry){ return entry[0] + " x" + entry[1]; }).join(', ');
       const foodTotal = menus.reduce((sum, item) => sum + ((cart[item.menu_name] || 0) * item.price), 0);
 
       try {
@@ -252,6 +236,7 @@
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
+            action: 'submit_order',
             shop_id: shopId,
             branch_id: branchId,
             items: itemsText,
@@ -279,7 +264,7 @@
 
     async function loadOrders() {
       try {
-        const res = await fetch(`${API_URL}?action=orders&shop=${shopId}&branch=${branchId}`);
+        const res = await fetch(API_URL + "?action=orders&shop=" + shopId + "&branch=" + branchId);
         const data = await res.json();
         const div = document.getElementById('pos-orders');
         if (!data.orders || data.orders.length === 0) {
@@ -316,7 +301,7 @@
       await fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'update_status', row, status, shop_id: shopId, branch_id: branchId })
+        body: JSON.stringify({ action: 'update_status', row: row, status: status })
       });
       loadOrders();
     }
