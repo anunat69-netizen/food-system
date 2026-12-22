@@ -5,11 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ระบบสั่งอาหาร & POS</title>
 
-  <!-- เชื่อมต่อเซิร์ฟเวอร์ล่วงหน้าเพื่อความเร็ว -->
+  <!-- เชื่อมต่อเซิร์ฟเวอร์ล่วงหน้าเพื่อความเร็วสูงสุด -->
   <link rel="preconnect" href="https://script.google.com">
   <link rel="preconnect" href="https://script.googleusercontent.com">
   <link rel="preconnect" href="https://i.ibb.co">
   <link rel="preconnect" href="https://promptpay.io">
+  <link rel="preconnect" href="https://wsrv.nl">
 
   <style>
     * { box-sizing: border-box; font-family: sans-serif; }
@@ -40,7 +41,7 @@
   <!-- หน้าจอลูกค้าสั่งอาหาร -->
   <div id="customer-view">
     <div class="header">
-      <img id="shop-logo" class="logo" src="" decoding="async" fetchpriority="high" style="display:none;" alt="โลโก้ร้าน">
+      <img id="shop-logo" class="logo" src="" decoding="async" fetchpriority="high" style="display:none;">
       <h2 id="shop-name" style="margin:0;">กำลังโหลด...</h2>
       <p id="shop-contact" style="margin:4px 0 0; font-size:13px; color:#d4d4d8;"></p>
     </div>
@@ -62,7 +63,7 @@
       <button class="btn-block btn-dark" onclick="showQR()">💳 แสดง QR ชำระเงิน (พร้อมเพย์)</button>
       <div id="qr-box" class="qr-box">
         <p style="margin:0 0 6px; font-weight:bold;">สแกนเพื่อชำระเงิน</p>
-        <img id="qr-img" src="" decoding="async" fetchpriority="high" alt="QR Code พร้อมเพย์">
+        <img id="qr-img" src="" decoding="async" fetchpriority="high">
       </div>
 
       <button id="order-btn" class="btn-block btn-green" onclick="submitOrder()" disabled>ยืนยันการสั่งซื้อ</button>
@@ -107,12 +108,14 @@
       const cacheKey = `shop_data_${shopId}_${branchId}`;
       const cached = localStorage.getItem(cacheKey);
 
+      // 1. แสดงข้อมูลเก่าจากเครื่องทันทีใน 0.1 วินาที (ถ้าเคยเปิดแล้ว)
       if (cached) {
         try {
           applyShopData(JSON.parse(cached));
         } catch (e) {}
       }
 
+      // 2. ดึงข้อมูลล่าสุดจาก Google Sheets เบื้องหลังแล้วอัปเดตทับ
       try {
         const res = await fetch(`${API_URL}?shop=${shopId}&branch=${branchId}`);
         const data = await res.json();
@@ -140,25 +143,17 @@
       renderMenus();
     }
 
-    // ฟังก์ชันช่วยป้องกัน XSS
-    function escapeHtml(text) {
-      if (!text) return '';
-      return String(text)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
-    }
-
     function renderMenus() {
       document.getElementById('menu-list').innerHTML = menus.map((item, idx) => {
         const qty = cart[item.menu_name] || 0;
         const ok = item.status === 'พร้อมขาย';
-        const safeName = escapeHtml(item.menu_name);
-
-        const imgTag = item.image_url
-          ? `<img class="menu-img" src="${escapeHtml(item.image_url)}" loading="lazy" decoding="async" fetchpriority="low" alt="${safeName}" onerror="this.style.display='none'">`
+        
+        // ย่อและแปลงรูปอัตโนมัติผ่าน wsrv.nl เพื่อให้โหลดไวเท่ากันทุกรูป
+        const fastImgUrl = item.image_url
+          ? `https://wsrv.nl/?url=${encodeURIComponent(item.image_url)}&w=160&h=160&fit=cover&output=webp&q=80`
+          : '';
+        const imgTag = fastImgUrl
+          ? `<img class="menu-img" src="${fastImgUrl}" decoding="async" fetchpriority="high" alt="${item.menu_name}">`
           : '';
 
         return `
@@ -166,7 +161,7 @@
             <div style="display:flex; align-items:center; gap:10px; flex:1;">
               ${imgTag}
               <div>
-                <div style="font-weight:bold;">${safeName} ${ok ? '' : '<span style="color:red;">(หมด)</span>'}</div>
+                <div style="font-weight:bold;">${item.menu_name} ${ok ? '' : '<span style="color:red;">(หมด)</span>'}</div>
                 <div style="color:#ea580c; font-size:14px;">${item.price} บาท</div>
               </div>
             </div>
@@ -184,8 +179,6 @@
     function changeQty(idx, delta) {
       const name = menus[idx].menu_name;
       cart[name] = Math.max(0, (cart[name] || 0) + delta);
-      // ซ่อน QR เดิมเสมอเมื่อมีการเปลี่ยนจำนวน เพื่อป้องกันการโอนผิดยอด
-      document.getElementById('qr-box').style.display = 'none';
       renderMenus();
     }
 
@@ -198,6 +191,7 @@
       document.getElementById('order-btn').disabled = foodTotal === 0;
     }
 
+    // สูตรคำนวณระยะทาง GPS (Haversine formula)
     function calcDistance() {
       if (!navigator.geolocation) return alert('อุปกรณ์ไม่รองรับ GPS');
       document.getElementById('distance-info').textContent = 'กำลังค้นหาตำแหน่ง...';
@@ -212,14 +206,13 @@
         const perKm = Number(shop.per_km ?? shop.per_km_fee ?? 0);
         deliveryFee = Math.round(Number(shop.base_fee || 0) + (distanceKm * perKm));
         document.getElementById('distance-info').textContent = `ระยะทางประมาณ ${distanceKm} กม. | ค่าส่ง ${deliveryFee} บาท`;
-        // ซ่อน QR เมื่อมีการคำนวณค่าส่งใหม่
-        document.getElementById('qr-box').style.display = 'none';
         updateTotals();
       }, () => {
         document.getElementById('distance-info').textContent = 'ไม่สามารถดึงตำแหน่งได้ กรุณาเปิดสิทธิ์ GPS';
       });
     }
 
+    // สร้าง QR Code พร้อมเพย์ตามยอดจริง
     function showQR() {
       const foodTotal = menus.reduce((sum, item) => sum + ((cart[item.menu_name] || 0) * item.price), 0);
       const grandTotal = foodTotal + deliveryFee;
@@ -236,76 +229,62 @@
       const itemsText = Object.entries(cart).filter(([_, q]) => q > 0).map(([n, q]) => `${n} x${q}`).join(', ');
       const foodTotal = menus.reduce((sum, item) => sum + ((cart[item.menu_name] || 0) * item.price), 0);
 
-      try {
-        const res = await fetch(API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            shop_id: shopId,
-            branch_id: branchId,
-            items: itemsText,
-            delivery_fee: deliveryFee,
-            total: foodTotal + deliveryFee,
-            distance_km: distanceKm
-          })
-        });
-        if (!res.ok) throw new Error('Network response was not ok');
-        const result = await res.json();
-        alert('สั่งอาหารสำเร็จ! รหัสออเดอร์: ' + (result.order_id || '-'));
-        cart = {};
-        document.getElementById('qr-box').style.display = 'none';
-      } catch (e) {
-        alert('เกิดข้อผิดพลาดในการส่งออเดอร์ กรุณาลองใหม่อีกครั้ง');
-      } finally {
-        btn.textContent = 'ยืนยันการสั่งซื้อ';
-        renderMenus();
-      }
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          shop_id: shopId,
+          branch_id: branchId,
+          items: itemsText,
+          delivery_fee: deliveryFee,
+          total: foodTotal + deliveryFee,
+          distance_km: distanceKm
+        })
+      });
+      const result = await res.json();
+      alert('สั่งอาหารสำเร็จ! รหัสออเดอร์: ' + result.order_id);
+      cart = {};
+      document.getElementById('qr-box').style.display = 'none';
+      btn.textContent = 'ยืนยันการสั่งซื้อ';
+      renderMenus();
     }
 
+    // ===== ฟังก์ชันฝั่งเครื่อง POS =====
     async function loadOrders() {
-      try {
-        const res = await fetch(`${API_URL}?action=orders&shop=${shopId}&branch=${branchId}`);
-        if (!res.ok) throw new Error('Failed to fetch orders');
-        const data = await res.json();
-        const div = document.getElementById('pos-orders');
-        if (!data.orders || data.orders.length === 0) {
-          div.innerHTML = '<p style="text-align:center;">ยังไม่มีออเดอร์</p>';
-          return;
-        }
-        div.innerHTML = data.orders.map(o => `
-          <div class="card">
-            <div class="row">
-              <strong>#${escapeHtml(o.order_id)}</strong>
-              <span class="badge">${escapeHtml(o.status)}</span>
-            </div>
-            <p style="margin:6px 0; font-size:14px;">${escapeHtml(o.items)}</p>
-            <p style="margin:4px 0; font-size:13px; color:#52525b;">ระยะทาง: ${escapeHtml(o.distance_km)} กม. | ค่าส่ง: ${escapeHtml(o.delivery_fee)} บาท</p>
-            <div class="row" style="font-weight:bold; margin-top:6px;">
-              <span>ยอดรวมสุทธิ:</span><span>${Number(o.total || 0).toLocaleString()} บาท</span>
-            </div>
-            <div class="no-print" style="display:flex; gap:6px; margin-top:10px; flex-wrap:wrap;">
-              <button style="padding:6px 10px; background:#f59e0b; color:#fff;" onclick="updateStatus(${o.row}, 'กำลังจัดส่ง')">กำลังจัดส่ง</button>
-              <button style="padding:6px 10px; background:#06c755; color:#fff;" onclick="updateStatus(${o.row}, 'สำเร็จ')">สำเร็จ</button>
-              <button style="padding:6px 10px; background:#18181b; color:#fff;" onclick="window.print()">🖨️ พิมพ์ใบเสร็จ</button>
-            </div>
-          </div>
-        `).join('');
-      } catch (e) {
-        document.getElementById('pos-orders').innerHTML = '<p style="text-align:center; color:red;">ไม่สามารถโหลดออเดอร์ได้</p>';
+      const res = await fetch(`${API_URL}?action=orders&shop=${shopId}&branch=${branchId}`);
+      const data = await res.json();
+      const div = document.getElementById('pos-orders');
+      if (!data.orders || data.orders.length === 0) {
+        div.innerHTML = '<p style="text-align:center;">ยังไม่มีออเดอร์</p>';
+        return;
       }
+      div.innerHTML = data.orders.map(o => `
+        <div class="card">
+          <div class="row">
+            <strong>#${o.order_id}</strong>
+            <span class="badge">${o.status}</span>
+          </div>
+          <p style="margin:6px 0; font-size:14px;">${o.items}</p>
+          <p style="margin:4px 0; font-size:13px; color:#52525b;">ระยะทาง: ${o.distance_km} กม. | ค่าส่ง: ${o.delivery_fee} บาท</p>
+          <div class="row" style="font-weight:bold; margin-top:6px;">
+            <span>ยอดรวมสุทธิ:</span><span>${Number(o.total).toLocaleString()} บาท</span>
+          </div>
+          <div class="no-print" style="display:flex; gap:6px; margin-top:10px; flex-wrap:wrap;">
+            <button style="padding:6px 10px; background:#f59e0b; color:#fff;" onclick="updateStatus(${o.row}, 'กำลังจัดส่ง')">กำลังจัดส่ง</button>
+            <button style="padding:6px 10px; background:#06c755; color:#fff;" onclick="updateStatus(${o.row}, 'สำเร็จ')">สำเร็จ</button>
+            <button style="padding:6px 10px; background:#18181b; color:#fff;" onclick="window.print()">🖨️ พิมพ์ใบเสร็จ</button>
+          </div>
+        </div>
+      `).join('');
     }
 
     async function updateStatus(row, status) {
-      try {
-        await fetch(API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'update_status', row, status, shop_id: shopId, branch_id: branchId })
-        });
-        loadOrders();
-      } catch (e) {
-        alert('อัปเดตสถานะไม่สำเร็จ');
-      }
+      await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'update_status', row, status, shop_id: shopId, branch_id: branchId })
+      });
+      loadOrders();
     }
   </script>
 </body>
