@@ -87,7 +87,7 @@
   </div>
 
   <script>
-    const API_URL = 'https://script.google.com/macros/s/AKfycbzu6mNXyrMPoHr_0We3TBo7Wai2PvnIVdXMp07a-Joy4lnfD0OIxpR698J34FdUgUBt/exec';
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwxmFPrLnlcbl2-zN5dPVaew0JzazezJP2wmaskKT2uVsH0QQ0CKrTyTwCEXzBR_/exec';
 
     const params = new URLSearchParams(window.location.search);
     const shopId = params.get('shop') || 'S01';
@@ -209,7 +209,7 @@
         distanceKm = Number((R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a))).toFixed(1));
         const perKm = Number(shop.per_km ?? shop.per_km_fee ?? 0);
         deliveryFee = Math.round(Number(shop.base_fee || 0) + (distanceKm * perKm));
-        document.getElementById('distance-info').textContent = `ระยะทางประมาณ ${distanceKm} กม. | ค่าส่ง ${deliveryFee} บาท`;
+        document.getElementById('distance-info').textContent = "ระยะทางประมาณ " + distanceKm + " กม. | ค่าส่ง " + deliveryFee + " บาท";
         updateTotals();
       }, () => {
         document.getElementById('distance-info').textContent = 'ไม่สามารถดึงตำแหน่งได้ กรุณาเปิดสิทธิ์ GPS';
