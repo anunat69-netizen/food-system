@@ -30,7 +30,7 @@
     .qr-box img { max-width: 200px; border-radius: 8px; background: #e4e4e7; }
     .badge { padding: 3px 8px; border-radius: 99px; font-size: 12px; font-weight: bold; background: #fef3c7; color: #b45309; }
     .closed-banner { background: #ef4444; color: #fff; text-align: center; padding: 16px; font-size: 18px; font-weight: bold; border-radius: 12px; margin-bottom: 14px; }
-    input[type="text"], input[type="tel"] { width: 100%; padding: 10px; margin-top: 4px; margin-bottom: 10px; border: 1px solid #d4d4d8; border-radius: 8px; }
+    input[type="text"], input[type="tel"], textarea { width: 100%; padding: 10px; margin-top: 4px; margin-bottom: 10px; border: 1px solid #d4d4d8; border-radius: 8px; font-size: 14px; }
     @media print {
       .no-print { display: none !important; }
       body { background: #fff; }
@@ -58,10 +58,10 @@
     </div>
 
     <div class="card">
-      <div class="row"><span>ค่าอาหาร:</span><span id="food-price">0 บาท</span></div>
-      <div class="row"><span>ค่าจัดส่ง:</span><span id="fee-price">0 บาท</span></div>
+      <div class="row"><span>ค่าอาหาร:</span><span id="food-price">0 ฿</span></div>
+      <div class="row"><span>ค่าจัดส่ง:</span><span id="fee-price">0 ฿</span></div>
       <hr style="border:none; border-top:1px dashed #d4d4d8; margin:8px 0;">
-      <div class="row" style="font-size:18px; font-weight:bold;"><span>ยอดรวมสุทธิ:</span><span id="total-price">0 บาท</span></div>
+      <div class="row" style="font-size:18px; font-weight:bold;"><span>ยอดรวมสุทธิ:</span><span id="total-price">0 ฿</span></div>
 
       <button class="btn-block btn-dark" onclick="showQR()">💳 แสดง QR ชำระเงิน (พร้อมเพย์)</button>
       <div id="qr-box" class="qr-box">
@@ -74,6 +74,8 @@
         <input type="text" id="cust-name" placeholder="กรอกชื่อสำหรับจัดส่ง">
         <label>เบอร์โทรศัพท์:</label>
         <input type="tel" id="cust-phone" placeholder="กรอกเบอร์โทรติดต่อ">
+        <label>ที่อยู่จัดส่ง:</label>
+        <textarea id="cust-address" rows="2" placeholder="บ้านเลขที่ ซอย หรือจุดสังเกต"></textarea>
       </div>
 
       <button id="order-btn" class="btn-block btn-green" onclick="submitOrder()" disabled>ยืนยันคำสั่งซื้อและส่งเข้า LINE</button>
@@ -86,7 +88,6 @@
       <h2 style="margin:0;">ระบบหลังบ้าน POS</h2>
       <p id="pos-shop-label" style="margin:4px 0 0; font-size:13px; color:#d4d4d8;"></p>
       
-      <!-- ปุ่มเปิด-ปิดร้านค้า -->
       <button id="shop-toggle-btn" class="btn-block btn-red" onclick="toggleShopStatus()" style="margin-top: 12px; font-size: 16px; padding: 14px;">
         ⚪ กำลังโหลดสถานะร้าน...
       </button>
@@ -98,6 +99,7 @@
 
   <script>
     const API_URL = 'https://script.google.com/macros/s/AKfycbxvmFPrLnlcbI2-zN5dPVaew0JjazezJP2wmasKT2uVsHOQ00cKxYyTwCEXzBRr9_X8/exec';
+    const LINE_OA_ID = '@603atvqb';
 
     const params = new URLSearchParams(window.location.search);
     const shopId = params.get('shop') || 'S01';
@@ -109,6 +111,8 @@
     let cart = {};
     let distanceKm = 0;
     let deliveryFee = 0;
+    let custLat = null;
+    let custLng = null;
     
     let isShopOpen = localStorage.getItem('shop_open_status') === 'false' ? false : true;
 
@@ -202,7 +206,7 @@
               ${imgTag}
               <div>
                 <div style="font-weight:bold;">${item.menu_name} ${ok ? '' : '<span style="color:red;">(หมด)</span>'}</div>
-                <div style="color:#ea580c; font-size:14px;">${item.price} บาท</div>
+                <div style="color:#ea580c; font-size:14px;">${item.price} ฿</div>
               </div>
             </div>
             <div style="display:flex; align-items:center; gap:8px;">
@@ -225,9 +229,9 @@
     function updateTotals() {
       const foodTotal = menus.reduce((sum, item) => sum + ((cart[item.menu_name] || 0) * item.price), 0);
       const grandTotal = foodTotal + deliveryFee;
-      document.getElementById('food-price').textContent = foodTotal.toLocaleString() + ' บาท';
-      document.getElementById('fee-price').textContent = deliveryFee.toLocaleString() + ' บาท';
-      document.getElementById('total-price').textContent = grandTotal.toLocaleString() + ' บาท';
+      document.getElementById('food-price').textContent = foodTotal.toLocaleString() + ' ฿';
+      document.getElementById('fee-price').textContent = deliveryFee.toLocaleString() + ' ฿';
+      document.getElementById('total-price').textContent = grandTotal.toLocaleString() + ' ฿';
       
       if (!isShopOpen) {
         document.getElementById('order-btn').disabled = true;
@@ -242,6 +246,8 @@
       navigator.geolocation.getCurrentPosition(pos => {
         const lat1 = Number(shop.lat || 0), lon1 = Number(shop.lng || 0);
         const lat2 = pos.coords.latitude, lon2 = pos.coords.longitude;
+        custLat = lat2;
+        custLng = lon2;
         const R = 6371;
         const dLat = (lat2 - lat1) * Math.PI / 180;
         const dLon = (lon2 - lon1) * Math.PI / 180;
@@ -249,7 +255,7 @@
         distanceKm = Number((R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a))).toFixed(1));
         const perKm = Number(shop.per_km ?? shop.per_km_fee ?? 0);
         deliveryFee = Math.round(Number(shop.base_fee || 0) + (distanceKm * perKm));
-        document.getElementById('distance-info').textContent = "ระยะทางประมาณ " + distanceKm + " กม. | ค่าส่ง " + deliveryFee + " บาท";
+        document.getElementById('distance-info').textContent = "ระยะทางประมาณ " + distanceKm + " กม. | ค่าส่ง " + deliveryFee + " ฿";
         updateTotals();
       }, () => {
         document.getElementById('distance-info').textContent = 'ไม่สามารถดึงตำแหน่งได้';
@@ -276,6 +282,7 @@
     async function submitOrder() {
       const name = document.getElementById('cust-name').value.trim();
       const phone = document.getElementById('cust-phone').value.trim();
+      const address = document.getElementById('cust-address').value.trim() || '-';
 
       if (!name || !phone) {
         return alert('กรุณากรอกชื่อและเบอร์โทรศัพท์ให้ครบถ้วนครับ');
@@ -284,9 +291,33 @@
       const btn = document.getElementById('order-btn');
       btn.disabled = true;
       btn.textContent = 'กำลังส่งออเดอร์...';
-      const itemsText = Object.entries(cart).filter(function(entry){ return entry[1] > 0; }).map(function(entry){ return entry[0] + " x" + entry[1]; }).join(' | ');
+
+      // สำหรับบันทึกลง Google Sheet
+      const itemsTextSheet = Object.entries(cart)
+        .filter(entry => entry[1] > 0)
+        .map(entry => entry[0] + " x" + entry[1])
+        .join(' | ');
+
+      // สำหรับส่งเข้า LINE (รูปแบบตามภาพตัวอย่าง)
+      const itemsLines = menus
+        .filter(item => (cart[item.menu_name] || 0) > 0)
+        .map(item => {
+          const qty = cart[item.menu_name];
+          const subtotal = qty * item.price;
+          return `• ${item.menu_name} x${qty} = ${subtotal} ฿`;
+        })
+        .join('\n');
+
       const foodTotal = menus.reduce((sum, item) => sum + ((cart[item.menu_name] || 0) * item.price), 0);
       const totalAmount = foodTotal + deliveryFee;
+
+      const custMapLink = (custLat !== null && custLng !== null)
+        ? `https://www.google.com/maps?q=${custLat},${custLng}`
+        : 'ยังไม่ได้กดแชร์พิกัด';
+      
+      const shopMapLink = (shop.lat && shop.lng)
+        ? `https://www.google.com/maps?q=${shop.lat},${shop.lng}`
+        : '-';
 
       try {
         const res = await fetch(API_URL, {
@@ -296,7 +327,7 @@
             action: 'submit_order',
             shop_id: shopId,
             branch_id: branchId,
-            items: itemsText,
+            items: itemsTextSheet,
             delivery_fee: deliveryFee,
             total: totalAmount,
             distance_km: distanceKm,
@@ -306,22 +337,27 @@
         });
         const result = await res.json();
         
-        // สร้างข้อความออเดอร์
-        const lineText = "🔔 **มีออเดอร์ใหม่**\n" +
-                         "รหัสออเดอร์: " + result.order_id + "\n" +
-                         "ชื่อลูกค้า: " + name + "\n" +
-                         "เบอร์โทร: " + phone + "\n" +
-                         "รายการ: " + itemsText + "\n" +
-                         "ระยะทาง: " + distanceKm + " กม. | ค่าส่ง: " + deliveryFee + " บาท\n" +
-                         "ยอดรวมสุทธิ: " + totalAmount + " บาท";
+        // สร้างข้อความออเดอร์ตามรูปแบบตัวอย่าง
+        const lineText = `🧾 ออเดอร์จาก ${shop.shop_name || 'ร้านค้า'}\n` +
+                         `ประเภท: 🛵 จัดส่งถึงบ้าน\n` +
+                         `--- รายการอาหาร ---\n` +
+                         `${itemsLines}\n` +
+                         `ค่าอาหาร: ${foodTotal} ฿\n` +
+                         `ค่าจัดส่ง (${distanceKm} กม.): ${deliveryFee} ฿\n` +
+                         `💰 ยอดรวมสุทธิ: ${totalAmount} ฿\n` +
+                         `ที่อยู่จัดส่ง: ${address}\n` +
+                         `ลิงก์จุดส่งลูกค้า: ${custMapLink}\n` +
+                         `ลิงก์ร้าน (เทียบระยะทาง): ${shopMapLink}\n` +
+                         `ผู้ติดต่อ: ${name} (${phone})`;
 
-        // เปลี่ยนเส้นทางไปที่ LINE OA แบบใส่ข้อความทันที
-        window.location.href = "https://line.me/R/oaMessage/@603atvqb/?" + encodeURIComponent(lineText);
+        // เปิดเข้าแชต LINE OA พร้อมข้อความที่เตรียมไว้ทันที
+        window.location.href = `https://line.me/R/oaMessage/${LINE_OA_ID}/?` + encodeURIComponent(lineText);
 
         cart = {};
         document.getElementById('qr-box').style.display = 'none';
         document.getElementById('cust-name').value = '';
         document.getElementById('cust-phone').value = '';
+        document.getElementById('cust-address').value = '';
         renderMenus();
       } catch (e) {
         alert('เกิดข้อผิดพลาดในการส่งข้อมูล');
@@ -346,9 +382,9 @@
               <span class="badge">${o.status}</span>
             </div>
             <p style="margin:6px 0; font-size:14px;">${o.items}</p>
-            <p style="margin:4px 0; font-size:13px; color:#52525b;">ระยะทาง: ${o.distance_km} กม. | ค่าส่ง: ${o.delivery_fee} บาท</p>
+            <p style="margin:4px 0; font-size:13px; color:#52525b;">ระยะทาง: ${o.distance_km} กม. | ค่าส่ง: ${o.delivery_fee} ฿</p>
             <div class="row" style="font-weight:bold; margin-top:6px;">
-              <span>ยอดรวมสุทธิ:</span><span>${Number(o.total).toLocaleString()} บาท</span>
+              <span>ยอดรวมสุทธิ:</span><span>${Number(o.total).toLocaleString()} ฿</span>
             </div>
             <div style="margin-top:4px; font-size:13px; color:#3f3f46;">
               ลูกค้า: ${o.cust_name || '-'} (${o.cust_phone || '-'})
