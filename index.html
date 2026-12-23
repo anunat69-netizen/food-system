@@ -76,12 +76,7 @@
         <input type="tel" id="cust-phone" placeholder="กรอกเบอร์โทรติดต่อ">
       </div>
 
-      <button id="order-btn" class="btn-block btn-green" onclick="submitOrder()" disabled>ยืนยันการสั่งซื้อ</button>
-
-      <!-- ส่วนสำหรับแสดงปุ่มส่งเข้า LINE หลังจากสั่งซื้อสำเร็จ -->
-      <div id="line-action-area" style="margin-top: 14px; display: none;">
-        <a id="line-send-btn" href="#" target="_blank" class="btn-block btn-green">💬 กดส่งข้อความออเดอร์เข้า LINE</a>
-      </div>
+      <button id="order-btn" class="btn-block btn-green" onclick="submitOrder()" disabled>ยืนยันคำสั่งซื้อและส่งเข้า LINE</button>
     </div>
   </div>
 
@@ -320,14 +315,8 @@
                          "ระยะทาง: " + distanceKm + " กม. | ค่าส่ง: " + deliveryFee + " บาท\n" +
                          "ยอดรวมสุทธิ: " + totalAmount + " บาท";
 
-        // เปลี่ยนลิงก์ของปุ่มส่งข้อความเป็น LINE OA (รูปแบบ oaMessage ที่ระบุ ID ร้าน)
-        const lineSendBtn = document.getElementById('line-send-btn');
-        lineSendBtn.href = "https://line.me/R/oaMessage/@603atvqb/?" + encodeURIComponent(lineText);
-        
-        // แสดงปุ่มให้ลูกค้ากด
-        document.getElementById('line-action-area').style.display = 'block';
-
-        alert('บันทึกออเดอร์เรียบร้อย กรุณากดปุ่มส่งข้อความเข้า LINE ด้านล่างครับ');
+        // เปลี่ยนเส้นทางไปที่ LINE OA แบบใส่ข้อความทันที
+        window.location.href = "https://line.me/R/oaMessage/@603atvqb/?" + encodeURIComponent(lineText);
 
         cart = {};
         document.getElementById('qr-box').style.display = 'none';
@@ -336,9 +325,8 @@
         renderMenus();
       } catch (e) {
         alert('เกิดข้อผิดพลาดในการส่งข้อมูล');
-      } finally {
         btn.disabled = false;
-        btn.textContent = 'ยืนยันการสั่งซื้อ';
+        btn.textContent = 'ยืนยันคำสั่งซื้อและส่งเข้า LINE';
       }
     }
 
