@@ -21,7 +21,7 @@
     button { border: none; border-radius: 8px; cursor: pointer; font-weight: bold; }
     .btn-qty { width: 32px; height: 32px; background: #ea580c; color: #fff; font-size: 18px; }
     .btn-qty:disabled { background: #d4d4d8; }
-    .btn-block { width: 100%; padding: 12px; font-size: 15px; margin-top: 8px; color: #fff; }
+    .btn-block { width: 100%; padding: 12px; font-size: 15px; margin-top: 8px; color: #fff; text-decoration: none; display: inline-block; text-align: center; }
     .btn-green { background: #06c755; }
     .btn-blue { background: #2563eb; }
     .btn-dark { background: #18181b; }
@@ -77,6 +77,11 @@
       </div>
 
       <button id="order-btn" class="btn-block btn-green" onclick="submitOrder()" disabled>ยืนยันการสั่งซื้อ</button>
+
+      <!-- ส่วนสำหรับแสดงปุ่มส่งเข้า LINE หลังจากสั่งซื้อสำเร็จ -->
+      <div id="line-action-area" style="margin-top: 14px; display: none;">
+        <a id="line-send-btn" href="#" target="_blank" class="btn-block btn-green">💬 กดส่งข้อความออเดอร์เข้า LINE</a>
+      </div>
     </div>
   </div>
 
@@ -305,8 +310,8 @@
           })
         });
         const result = await res.json();
-        alert('บันทึกออเดอร์เรียบร้อย ระบบกำลังเปิด LINE...');
         
+        // สร้างข้อความออเดอร์
         const lineText = "🔔 **มีออเดอร์ใหม่**\n" +
                          "รหัสออเดอร์: " + result.order_id + "\n" +
                          "ชื่อลูกค้า: " + name + "\n" +
@@ -315,8 +320,14 @@
                          "ระยะทาง: " + distanceKm + " กม. | ค่าส่ง: " + deliveryFee + " บาท\n" +
                          "ยอดรวมสุทธิ: " + totalAmount + " บาท";
 
-        const deepLinkUrl = "https://line.me/R/msg/text/" + encodeURIComponent(lineText);
-        window.location.href = deepLinkUrl;
+        // เปลี่ยนลิงก์ของปุ่มส่งข้อความเป็น LINE OA (รูปแบบ oaMessage)
+        const lineSendBtn = document.getElementById('line-send-btn');
+        lineSendBtn.href = "https://line.me/R/oaMessage/603atvqb/?" + encodeURIComponent(lineText);
+        
+        // แสดงปุ่มให้ลูกค้ากด
+        document.getElementById('line-action-area').style.display = 'block';
+
+        alert('บันทึกออเดอร์เรียบร้อย กรุณากดปุ่มส่งข้อความเข้า LINE ด้านล่างครับ');
 
         cart = {};
         document.getElementById('qr-box').style.display = 'none';
