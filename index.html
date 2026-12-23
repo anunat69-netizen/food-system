@@ -97,7 +97,7 @@
   </div>
 
   <script>
-    const API_URL = 'https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec';
+    const API_URL = 'https://script.google.com/macros/s/AKfycbxvmFPrLnlcbI2-zN5dPVaew0JjazezJP2wmasKT2uVsHOQ00cKxYyTwCEXzBRr9_X8/exec';
 
     const params = new URLSearchParams(window.location.search);
     const shopId = params.get('shop') || 'S01';
@@ -110,7 +110,6 @@
     let distanceKm = 0;
     let deliveryFee = 0;
     
-    // สถานะเปิด-ปิดร้าน (เซฟลงเครื่อง)
     let isShopOpen = localStorage.getItem('shop_open_status') === 'false' ? false : true;
 
     if (mode === 'pos') {
@@ -123,7 +122,6 @@
       loadShop();
     }
 
-    // ฟังก์ชันสลับสถานะร้าน
     function toggleShopStatus() {
       isShopOpen = !isShopOpen;
       localStorage.setItem('shop_open_status', isShopOpen);
@@ -131,7 +129,6 @@
       updateCustomerViewUI();
     }
 
-    // อัปเดต UI ของปุ่มในหน้า POS
     function updateShopButtonUI() {
       const btn = document.getElementById('shop-toggle-btn');
       if (isShopOpen) {
@@ -143,7 +140,6 @@
       }
     }
 
-    // อัปเดตหน้าร้านตามสถานะเปิด/ปิด
     function updateCustomerViewUI() {
       const closedNotice = document.getElementById('closed-notice');
       const orderBtn = document.getElementById('order-btn');
@@ -155,7 +151,7 @@
         orderBtn.textContent = 'ร้านปิดให้บริการ';
       } else {
         closedNotice.style.display = 'none';
-        updateTotals(); // ปลดล็อกปุ่มถ้ามีของในตะกร้า
+        updateTotals();
       }
     }
 
@@ -233,7 +229,6 @@
       document.getElementById('fee-price').textContent = deliveryFee.toLocaleString() + ' บาท';
       document.getElementById('total-price').textContent = grandTotal.toLocaleString() + ' บาท';
       
-      // ถ้าปิดร้านอยู่ จะกดสั่งไม่ได้
       if (!isShopOpen) {
         document.getElementById('order-btn').disabled = true;
       } else {
