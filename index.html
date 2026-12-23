@@ -320,9 +320,9 @@
                          "ระยะทาง: " + distanceKm + " กม. | ค่าส่ง: " + deliveryFee + " บาท\n" +
                          "ยอดรวมสุทธิ: " + totalAmount + " บาท";
 
-        // เปลี่ยนลิงก์ของปุ่มส่งข้อความเป็นแบบมาตรฐานสำหรับส่งข้อความ
+        // เปลี่ยนลิงก์ของปุ่มส่งข้อความเป็น LINE OA (รูปแบบ oaMessage ที่ระบุ ID ร้าน)
         const lineSendBtn = document.getElementById('line-send-btn');
-        lineSendBtn.href = "https://line.me/R/msg/text/?" + encodeURIComponent(lineText);
+        lineSendBtn.href = "https://line.me/R/oaMessage/@603atvqb/?" + encodeURIComponent(lineText);
         
         // แสดงปุ่มให้ลูกค้ากด
         document.getElementById('line-action-area').style.display = 'block';
