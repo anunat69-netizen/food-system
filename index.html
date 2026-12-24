@@ -280,7 +280,6 @@
 
       const menuHTML = menus.map((item, idx) => {
         const qty = cart[item.menu_name] || 0;
-        const ok = item.status === 'พร้อมขาย';
         
         const directImgUrl = item.image_url || '';
         const imgTag = directImgUrl
@@ -292,14 +291,14 @@
             <div style="display:flex; align-items:center; gap:10px; flex:1;">
               ${imgTag}
               <div>
-                <div style="font-weight:bold;">${item.menu_name} ${ok ? '' : '<span style="color:red;">(หมด)</span>'}</div>
+                <div style="font-weight:bold;">${item.menu_name}</div>
                 <div style="color:#ea580c; font-size:14px;">${item.price} ฿</div>
               </div>
             </div>
             <div style="display:flex; align-items:center; gap:8px;">
               <button class="btn-qty" onclick="changeQty(${idx}, -1)" ${qty === 0 ? 'disabled' : ''}>-</button>
               <span>${qty}</span>
-              <button class="btn-qty" onclick="changeQty(${idx}, 1)" ${ok ? '' : 'disabled'}>+</button>
+              <button class="btn-qty" onclick="changeQty(${idx}, 1)">+</button>
             </div>
           </div>
         `;
