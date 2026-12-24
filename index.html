@@ -60,7 +60,7 @@
 
     <!-- ส่วนสั่งอาหาร -->
     <div id="section-order">
-      <div id="menu-list"></div>
+      <div id="menu-list-order"></div>
 
       <div class="card">
         <h3 style="margin:0 0 8px;">คำนวณค่าจัดส่ง</h3>
@@ -93,10 +93,10 @@
       </div>
     </div>
 
-    <!-- ส่วนจองโต๊ะ -->
+    <!-- ส่วนจองโต๊ะ (เลือกเมนูได้ด้วย) -->
     <div id="section-reserve" style="display:none;">
       <div class="card">
-        <h3 style="margin-top:0;">จองโต๊ะล่วงหน้า</h3>
+        <h3 style="margin-top:0;">จองโต๊ะล่วงหน้า + สั่งอาหาร</h3>
         <label>ชื่อผู้จอง:</label>
         <input type="text" id="res-name" placeholder="กรอกชื่อผู้จอง">
         
@@ -134,8 +134,16 @@
 
         <label>จำนวนคน:</label>
         <input type="text" id="res-guests" placeholder="เช่น 4 ท่าน" value="2 ท่าน">
+      </div>
 
-        <button class="btn-block btn-green" onclick="submitReservation()">💬 ส่งคำขอจองโต๊ะเข้า LINE</button>
+      <!-- ส่วนเลือกอาหารสำหรับจองโต๊ะ -->
+      <div class="card">
+        <h4 style="margin-top:0;">เลือกรายการอาหาร (ถ้ามี):</h4>
+        <div id="menu-list-reserve"></div>
+      </div>
+
+      <div class="card">
+        <button class="btn-block btn-green" onclick="submitReservation()">💬 ส่งคำขอจองโต๊ะ & สั่งอาหารเข้า LINE</button>
       </div>
     </div>
   </div>
@@ -267,8 +275,10 @@
     }
 
     function renderMenus() {
-      const container = document.getElementById('menu-list');
-      container.innerHTML = menus.map((item, idx) => {
+      const orderContainer = document.getElementById('menu-list-order');
+      const reserveContainer = document.getElementById('menu-list-reserve');
+
+      const menuHTML = menus.map((item, idx) => {
         const qty = cart[item.menu_name] || 0;
         const ok = item.status === 'พร้อมขาย';
         
@@ -294,6 +304,9 @@
           </div>
         `;
       }).join('');
+
+      orderContainer.innerHTML = menuHTML;
+      reserveContainer.innerHTML = menuHTML;
       updateCustomerViewUI();
     }
 
@@ -451,13 +464,22 @@
         return alert('กรุณากรอกข้อมูลการจองให้ครบถ้วนครับ');
       }
 
+      const itemsLines = menus
+        .filter(item => (cart[item.menu_name] || 0) > 0)
+        .map(item => `• ${item.menu_name} x${cart[item.menu_name]}`)
+        .join('\n');
+
+      const foodTotal = menus.reduce((sum, item) => sum + ((cart[item.menu_name] || 0) * item.price), 0);
+      const foodOrderSection = foodTotal > 0 ? `\n--- อาหารที่สั่งล่วงหน้า ---\n${itemsLines}\nยอดค่าอาหาร: ${foodTotal} ฿\n` : '';
+
       const resText = `🗓️ **คำขอจองโต๊ะร้าน ${shop.shop_name || ''}**\n` +
                       `ชื่อผู้จอง: ${name}\n` +
                       `เบอร์โทร: ${phone}\n` +
                       `วันที่: ${date}\n` +
                       `เวลา: ${time} น.\n` +
                       `โซนที่ต้องการ: ${table}\n` +
-                      `จำนวนท่าน: ${guests}`;
+                      `จำนวนท่าน: ${guests}` +
+                      foodOrderSection;
 
       window.location.href = `https://line.me/R/oaMessage/${LINE_OA_ID}/?` + encodeURIComponent(resText);
     }
