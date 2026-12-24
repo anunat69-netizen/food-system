@@ -1,4 +1,5 @@
-<!DOCTYPE html><html lang="th">
+<!DOCTYPE html>
+<html lang="th">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -115,10 +116,20 @@
 
         <label>โซนที่นั่ง / โต๊ะที่ต้องการ:</label>
         <select id="res-table">
-          <option value="โซนห้องแอร์">โซนห้องแอร์</option>
-          <option value="โซน Outdoor">โซน Outdoor</option>
-          <option value="โต๊ะ VIP">โต๊ะ VIP</option>
-          <option value="ไม่ระบุ">ไม่ระบุ</option>
+          <option value="โต๊ะ1">โต๊ะ1</option>
+          <option value="โต๊ะ2">โต๊ะ2</option>
+          <option value="โต๊ะ3">โต๊ะ3</option>
+          <option value="โต๊ะ4">โต๊ะ4</option>
+          <option value="โต๊ะ5">โต๊ะ5</option>
+          <option value="โต๊ะ6ติดครัวฝั่งหน้าร้าน">โต๊ะ6ติดครัวฝั่งหน้าร้าน</option>
+          <option value="โต๊ะ8ติดครัวฝั่งสวน">โต๊ะ8ติดครัวฝั่งสวน</option>
+          <option value="โต๊ะ10ติดครัวฝั่งสวน">โต๊ะ10ติดครัวฝั่งสวน</option>
+          <option value="โต๊ะนอก1">โต๊ะนอก1</option>
+          <option value="โต๊ะนอก2">โต๊ะนอก2</option>
+          <option value="โต๊ะนอก3">โต๊ะนอก3</option>
+          <option value="โต๊ะนอก4">โต๊ะนอก4</option>
+          <option value="โต๊ะนอกบน1">โต๊ะนอกบน1</option>
+          <option value="โต๊ะนอกบน2(บนฟุตบาทหน้าร้านเสริมสวย)">โต๊ะนอกบน2(บนฟุตบาทหน้าร้านเสริมสวย)</option>
         </select>
 
         <label>จำนวนคน:</label>
@@ -185,7 +196,6 @@
       } else {
         document.getElementById('tab-reserve').classList.add('active');
         document.getElementById('section-reserve').style.display = 'block';
-        // ตั้งค่าวันที่ตั้งต้นเป็นวันพรุ่งนี้
         const tomorrow = new Date();
         tomorrow.setDate(tomorrow.getDate() + 1);
         document.getElementById('res-date').value = tomorrow.toISOString().substring(0, 10);
@@ -241,8 +251,9 @@
     function applyShopData(data) {
       if (data.shop) {
         shop = data.shop;
+        const cleanPhone = shop.phone ? String(shop.phone).replace(/^'/, '') : '-';
         document.getElementById('shop-name').textContent = shop.shop_name;
-        document.getElementById('shop-contact').textContent = "โทร: " + (shop.phone || '-') + " | LINE: " + (shop.line_id || '-');
+        document.getElementById('shop-contact').textContent = "โทร: " + cleanPhone + " | LINE: " + (shop.line_id || '-');
         
         const logoUrl = shop.logo_url || shop.logo || '';
         if (logoUrl) {
