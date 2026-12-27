@@ -17,10 +17,54 @@
     .logo { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; background: #fff; margin-bottom: 8px; border: 2px solid #fff; }
     .card { background: #fff; padding: 12px 14px; border-radius: 12px; margin-bottom: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
     .row { display: flex; justify-content: space-between; align-items: center; }
-    .menu-img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; background: #e4e4e7; flex-shrink: 0; }
+
+    /* เมนูแนวนอนแบบทันสมัย */
+    .menu-scroll-hint { font-size: 12px; color: #71717a; margin: 0 0 6px 2px; }
+    #menu-list-order, #menu-list-reserve {
+      display: flex;
+      overflow-x: auto;
+      gap: 12px;
+      padding: 4px 2px 12px 2px;
+      margin-bottom: 8px;
+      scroll-snap-type: x mandatory;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin;
+    }
+    .menu-card {
+      flex: 0 0 68%;
+      max-width: 220px;
+      background: #fff;
+      border-radius: 14px;
+      padding: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      scroll-snap-align: start;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .menu-img {
+      width: 100%;
+      height: 125px;
+      object-fit: cover;
+      border-radius: 10px;
+      background: #e4e4e7;
+      margin-bottom: 8px;
+      display: block;
+    }
+    .menu-name { font-weight: bold; font-size: 15px; color: #18181b; margin-bottom: 4px; line-height: 1.3; }
+    .menu-price { color: #ea580c; font-weight: bold; font-size: 15px; }
+    .menu-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid #f4f4f5;
+    }
+
     button { border: none; border-radius: 8px; cursor: pointer; font-weight: bold; }
     .btn-qty { width: 32px; height: 32px; background: #ea580c; color: #fff; font-size: 18px; }
-    .btn-qty:disabled { background: #d4d4d8; }
+    .btn-qty:disabled { background: #d4d4d8; cursor: not-allowed; }
     .btn-block { width: 100%; padding: 12px; font-size: 15px; margin-top: 8px; color: #fff; text-decoration: none; display: inline-block; text-align: center; }
     .btn-green { background: #06c755; }
     .btn-blue { background: #2563eb; }
@@ -60,6 +104,7 @@
 
     <!-- ส่วนสั่งอาหาร -->
     <div id="section-order">
+      <p class="menu-scroll-hint">← ปัดซ้าย-ขวาเพื่อเลือกเมนู →</p>
       <div id="menu-list-order"></div>
 
       <div class="card">
@@ -138,7 +183,8 @@
 
       <!-- ส่วนเลือกอาหารสำหรับจองโต๊ะ -->
       <div class="card">
-        <h4 style="margin-top:0;">เลือกรายการอาหาร (ถ้ามี):</h4>
+        <h4 style="margin:0 0 4px;">เลือกรายการอาหาร (ถ้ามี):</h4>
+        <p class="menu-scroll-hint">← ปัดซ้าย-ขวาเพื่อเลือกเมนู →</p>
         <div id="menu-list-reserve"></div>
       </div>
 
@@ -154,11 +200,11 @@
       <h2 style="margin:0;">ระบบหลังบ้าน POS</h2>
       <p id="pos-shop-label" style="margin:4px 0 0; font-size:13px; color:#d4d4d8;"></p>
       
-      <button id="shop-toggle-btn" class="btn-block btn-red" onclick="toggleShopStatus()" style="margin-top: 12px; font-size: 16px; padding: 14px;">
+      <button id="shop-toggle-btn" class="btn-block btn-dark" onclick="toggleShopStatus()" style="margin-top: 12px; font-size: 16px; padding: 14px;" disabled>
         ⚪ กำลังโหลดสถานะร้าน...
       </button>
 
-      <button class="btn-block btn-blue" onclick="loadOrders()" style="margin-top:10px;">🔄 รีเฟรชออเดอร์ล่าสุด</button>
+      <button class="btn-block btn-blue" onclick="refreshPos()" style="margin-top:10px;">🔄 รีเฟรชออเดอร์ล่าสุด</button>
     </div>
     <div id="pos-orders"></div>
   </div>
@@ -179,17 +225,20 @@
     let deliveryFee = 0;
     let custLat = null;
     let custLng = null;
-    
-    let isShopOpen = localStorage.getItem('shop_open_status') === 'false' ? false : true;
+    let isShopOpen = true;
 
     if (mode === 'pos') {
       document.getElementById('customer-view').style.display = 'none';
       document.getElementById('pos-view').style.display = 'block';
       document.getElementById('pos-shop-label').textContent = "ร้าน: " + shopId + " | สาขา: " + branchId;
-      updateShopButtonUI();
-      loadOrders();
+      refreshPos();
     } else {
       loadShop();
+    }
+
+    function parseShopOpen(val) {
+      if (val === false || String(val).toUpperCase() === 'FALSE') return false;
+      return true;
     }
 
     function switchTab(tab) {
@@ -210,21 +259,64 @@
       }
     }
 
-    function toggleShopStatus() {
-      isShopOpen = !isShopOpen;
-      localStorage.setItem('shop_open_status', isShopOpen);
-      updateShopButtonUI();
-      updateCustomerViewUI();
+    async function refreshPos() {
+      await loadShopStatusOnly();
+      await loadOrders();
+    }
+
+    async function loadShopStatusOnly() {
+      try {
+        const res = await fetch(API_URL + "?shop=" + shopId + "&branch=" + branchId);
+        const data = await res.json();
+        if (data.shop) {
+          isShopOpen = parseShopOpen(data.shop.is_open);
+          updateShopButtonUI();
+        }
+      } catch (e) {
+        console.error("โหลดสถานะร้านไม่สำเร็จ:", e);
+      }
+    }
+
+    async function toggleShopStatus() {
+      const btn = document.getElementById('shop-toggle-btn');
+      const nextStatus = !isShopOpen;
+      btn.disabled = true;
+      btn.textContent = '⏳ กำลังอัปเดตสถานะ...';
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'toggle_shop',
+            shop_id: shopId,
+            branch_id: branchId,
+            is_open: nextStatus
+          })
+        });
+        const result = await res.json();
+        if (result.status === 'success') {
+          isShopOpen = Boolean(result.is_open);
+        } else {
+          alert('อัปเดตสถานะไม่สำเร็จ: ' + (result.message || ''));
+        }
+      } catch (e) {
+        alert('เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์');
+      } finally {
+        btn.disabled = false;
+        updateShopButtonUI();
+      }
     }
 
     function updateShopButtonUI() {
       const btn = document.getElementById('shop-toggle-btn');
+      btn.disabled = false;
       if (isShopOpen) {
         btn.className = "btn-block btn-red";
-        btn.textContent = "🔴 กดเพื่อ [ปิดร้าน]";
+        btn.textContent = "🟢 ตอนนี้ร้าน [เปิด] — กดเพื่อ [ปิดร้าน]";
       } else {
         btn.className = "btn-block btn-green";
-        btn.textContent = "🟢 กดเพื่อ [เปิดร้าน]";
+        btn.textContent = "🔴 ตอนนี้ร้าน [ปิด] — กดเพื่อ [เปิดร้าน]";
       }
     }
 
@@ -239,12 +331,13 @@
         orderBtn.textContent = 'ร้านปิดให้บริการ';
       } else {
         closedNotice.style.display = 'none';
+        orderBtn.style.backgroundColor = '#06c755';
+        orderBtn.textContent = 'ยืนยันคำสั่งซื้อและส่งเข้า LINE';
         updateTotals();
       }
     }
 
     async function loadShop() {
-      updateCustomerViewUI();
       try {
         const res = await fetch(API_URL + "?shop=" + shopId + "&branch=" + branchId);
         const data = await res.json();
@@ -259,6 +352,7 @@
     function applyShopData(data) {
       if (data.shop) {
         shop = data.shop;
+        isShopOpen = parseShopOpen(shop.is_open);
         const cleanPhone = shop.phone ? String(shop.phone).replace(/^'/, '') : '-';
         document.getElementById('shop-name').textContent = shop.shop_name;
         document.getElementById('shop-contact').textContent = "โทร: " + cleanPhone + " | LINE: " + (shop.line_id || '-');
@@ -280,25 +374,25 @@
 
       const menuHTML = menus.map((item, idx) => {
         const qty = cart[item.menu_name] || 0;
-        
         const directImgUrl = item.image_url || '';
         const imgTag = directImgUrl
           ? `<img class="menu-img" src="${directImgUrl}" decoding="async" fetchpriority="high" alt="${item.menu_name}" onerror="this.style.display='none'">`
           : '';
 
         return `
-          <div class="card row" style="gap:10px;">
-            <div style="display:flex; align-items:center; gap:10px; flex:1;">
+          <div class="menu-card">
+            <div>
               ${imgTag}
-              <div>
-                <div style="font-weight:bold;">${item.menu_name}</div>
-                <div style="color:#ea580c; font-size:14px;">${item.price} ฿</div>
-              </div>
+              <div class="menu-name">${item.menu_name}</div>
+              <div class="menu-price">${item.price} ฿</div>
             </div>
-            <div style="display:flex; align-items:center; gap:8px;">
-              <button class="btn-qty" onclick="changeQty(${idx}, -1)" ${qty === 0 ? 'disabled' : ''}>-</button>
-              <span>${qty}</span>
-              <button class="btn-qty" onclick="changeQty(${idx}, 1)">+</button>
+            <div class="menu-footer">
+              <span style="font-size:13px; color:#52525b;">จำนวน</span>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <button class="btn-qty" onclick="changeQty(${idx}, -1)" ${qty === 0 ? 'disabled' : ''}>-</button>
+                <span style="font-weight:bold; min-width:16px; text-align:center;">${qty}</span>
+                <button class="btn-qty" onclick="changeQty(${idx}, 1)">+</button>
+              </div>
             </div>
           </div>
         `;
@@ -407,7 +501,7 @@
         : '-';
 
       try {
-        const res = await fetch(API_URL, {
+        await fetch(API_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
@@ -422,7 +516,6 @@
             cust_phone: phone
           })
         });
-        const result = await res.json();
         
         const lineText = `🧾 ออเดอร์จาก ${shop.shop_name || 'ร้านค้า'}\n` +
                          `ประเภท: 🛵 จัดส่งถึงบ้าน\n` +
