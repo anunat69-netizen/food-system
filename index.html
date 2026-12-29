@@ -80,8 +80,11 @@
       body { background: #fff; }
     }
     .tab-container { display: flex; gap: 8px; margin-bottom: 14px; }
-    .tab-btn { flex: 1; padding: 10px; background: #e4e4e7; border-radius: 8px; border: none; font-size: 14px; cursor: pointer; }
+    .tab-btn { flex: 1; padding: 10px; background: #e4e4e7; color: #18181b; border-radius: 8px; border: none; font-size: 14px; cursor: pointer; }
     .tab-btn.active { background: #18181b; color: #fff; }
+    .type-container { display: flex; gap: 8px; }
+    .type-btn { flex: 1; padding: 10px; background: #e4e4e7; color: #18181b; border-radius: 8px; font-size: 14px; }
+    .type-btn.active { background: #ea580c; color: #fff; }
   </style>
 </head>
 <body>
@@ -107,7 +110,16 @@
       <p class="menu-scroll-hint">← ปัดซ้าย-ขวาเพื่อเลือกเมนู →</p>
       <div id="menu-list-order"></div>
 
+      <!-- เลือกรูปแบบการรับอาหาร -->
       <div class="card">
+        <h3 style="margin:0 0 8px;">รูปแบบการรับอาหาร</h3>
+        <div class="type-container">
+          <button type="button" id="type-delivery" class="type-btn active" onclick="setOrderType('delivery')">🛵 จัดส่งถึงบ้าน</button>
+          <button type="button" id="type-pickup" class="type-btn" onclick="setOrderType('pickup')">🛍️ มารับเองที่ร้าน</button>
+        </div>
+      </div>
+
+      <div id="delivery-calc-card" class="card">
         <h3 style="margin:0 0 8px;">คำนวณค่าจัดส่ง</h3>
         <button class="btn-block btn-blue" onclick="calcDistance()">📍 กดเพื่อคำนวณระยะทาง & ค่าส่งจากฉัน</button>
         <p id="distance-info" style="font-size:14px; margin:8px 0 0; color:#52525b;">ยังไม่ได้คำนวณระยะทาง</p>
@@ -115,7 +127,7 @@
 
       <div class="card">
         <div class="row"><span>ค่าอาหาร:</span><span id="food-price">0 ฿</span></div>
-        <div class="row"><span>ค่าจัดส่ง:</span><span id="fee-price">0 ฿</span></div>
+        <div class="row" id="fee-row"><span>ค่าจัดส่ง:</span><span id="fee-price">0 ฿</span></div>
         <hr style="border:none; border-top:1px dashed #d4d4d8; margin:8px 0;">
         <div class="row" style="font-size:18px; font-weight:bold;"><span>ยอดรวมสุทธิ:</span><span id="total-price">0 ฿</span></div>
 
@@ -127,11 +139,19 @@
 
         <div style="margin-top: 14px;">
           <label>ชื่อผู้รับ (ลูกค้า):</label>
-          <input type="text" id="cust-name" placeholder="กรอกชื่อสำหรับจัดส่ง">
+          <input type="text" id="cust-name" placeholder="กรอกชื่อผู้สั่ง">
           <label>เบอร์โทรศัพท์:</label>
           <input type="tel" id="cust-phone" placeholder="กรอกเบอร์โทรติดต่อ">
-          <label>ที่อยู่จัดส่ง:</label>
-          <input type="text" id="cust-address" placeholder="บ้านเลขที่ ซอย หรือจุดสังเกต">
+
+          <div id="address-group">
+            <label>ที่อยู่จัดส่ง:</label>
+            <input type="text" id="cust-address" placeholder="บ้านเลขที่ ซอย หรือจุดสังเกต">
+          </div>
+
+          <div id="pickup-time-group" style="display:none;">
+            <label>เวลามารับโดยประมาณ (ไม่บังคับ):</label>
+            <input type="time" id="pickup-time">
+          </div>
         </div>
 
         <button id="order-btn" class="btn-block btn-green" onclick="submitOrder()" disabled>ยืนยันคำสั่งซื้อและส่งเข้า LINE</button>
@@ -221,8 +241,11 @@
     let shop = {};
     let menus = [];
     let cart = {};
+    let orderType = 'delivery'; // 'delivery' หรือ 'pickup'
     let distanceKm = 0;
     let deliveryFee = 0;
+    let savedDistanceKm = 0;
+    let savedDeliveryFee = 0;
     let custLat = null;
     let custLng = null;
     let isShopOpen = true;
@@ -239,6 +262,30 @@
     function parseShopOpen(val) {
       if (val === false || String(val).toUpperCase() === 'FALSE') return false;
       return true;
+    }
+
+    function setOrderType(type) {
+      orderType = type;
+      const isPickup = (type === 'pickup');
+
+      document.getElementById('type-delivery').classList.toggle('active', !isPickup);
+      document.getElementById('type-pickup').classList.toggle('active', isPickup);
+
+      document.getElementById('delivery-calc-card').style.display = isPickup ? 'none' : 'block';
+      document.getElementById('fee-row').style.display = isPickup ? 'none' : 'flex';
+      document.getElementById('address-group').style.display = isPickup ? 'none' : 'block';
+      document.getElementById('pickup-time-group').style.display = isPickup ? 'block' : 'none';
+
+      if (isPickup) {
+        distanceKm = 0;
+        deliveryFee = 0;
+      } else {
+        distanceKm = savedDistanceKm;
+        deliveryFee = savedDeliveryFee;
+      }
+
+      document.getElementById('qr-box').style.display = 'none';
+      updateTotals();
     }
 
     function switchTab(tab) {
@@ -411,9 +458,10 @@
 
     function updateTotals() {
       const foodTotal = menus.reduce((sum, item) => sum + ((cart[item.menu_name] || 0) * item.price), 0);
-      const grandTotal = foodTotal + deliveryFee;
+      const effectiveFee = (orderType === 'pickup') ? 0 : deliveryFee;
+      const grandTotal = foodTotal + effectiveFee;
       document.getElementById('food-price').textContent = foodTotal.toLocaleString() + ' ฿';
-      document.getElementById('fee-price').textContent = deliveryFee.toLocaleString() + ' ฿';
+      document.getElementById('fee-price').textContent = effectiveFee.toLocaleString() + ' ฿';
       document.getElementById('total-price').textContent = grandTotal.toLocaleString() + ' ฿';
       
       if (!isShopOpen) {
@@ -435,10 +483,16 @@
         const dLat = (lat2 - lat1) * Math.PI / 180;
         const dLon = (lon2 - lon1) * Math.PI / 180;
         const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
-        distanceKm = Number((R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a))).toFixed(1));
+        savedDistanceKm = Number((R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a))).toFixed(1));
         const perKm = Number(shop.per_km ?? shop.per_km_fee ?? 0);
-        deliveryFee = Math.round(Number(shop.base_fee || 0) + (distanceKm * perKm));
-        document.getElementById('distance-info').textContent = "ระยะทางประมาณ " + distanceKm + " กม. | ค่าส่ง " + deliveryFee + " ฿";
+        savedDeliveryFee = Math.round(Number(shop.base_fee || 0) + (savedDistanceKm * perKm));
+
+        if (orderType === 'delivery') {
+          distanceKm = savedDistanceKm;
+          deliveryFee = savedDeliveryFee;
+        }
+
+        document.getElementById('distance-info').textContent = "ระยะทางประมาณ " + savedDistanceKm + " กม. | ค่าส่ง " + savedDeliveryFee + " ฿";
         updateTotals();
       }, () => {
         document.getElementById('distance-info').textContent = 'ไม่สามารถดึงตำแหน่งได้';
@@ -447,7 +501,8 @@
 
     function showQR() {
       const foodTotal = menus.reduce((sum, item) => sum + ((cart[item.menu_name] || 0) * item.price), 0);
-      const grandTotal = foodTotal + deliveryFee;
+      const effectiveFee = (orderType === 'pickup') ? 0 : deliveryFee;
+      const grandTotal = foodTotal + effectiveFee;
       
       if (!shop.promptpay) {
         alert('ร้านยังไม่ได้ตั้งค่าเบอร์พร้อมเพย์ใน Shop');
@@ -466,6 +521,8 @@
       const name = document.getElementById('cust-name').value.trim();
       const phone = document.getElementById('cust-phone').value.trim();
       const address = document.getElementById('cust-address').value.trim() || '-';
+      const pickupTime = document.getElementById('pickup-time').value;
+      const isPickup = (orderType === 'pickup');
 
       if (!name || !phone) {
         return alert('กรุณากรอกชื่อและเบอร์โทรศัพท์ให้ครบถ้วนครับ');
@@ -475,10 +532,14 @@
       btn.disabled = true;
       btn.textContent = 'กำลังส่งออเดอร์...';
 
-      const itemsTextSheet = Object.entries(cart)
+      const baseItemsText = Object.entries(cart)
         .filter(entry => entry[1] > 0)
         .map(entry => entry[0] + " x" + entry[1])
         .join(' | ');
+
+      const itemsTextSheet = isPickup
+        ? `${baseItemsText} [มารับเอง${pickupTime ? ' ' + pickupTime + ' น.' : ''}]`
+        : baseItemsText;
 
       const itemsLines = menus
         .filter(item => (cart[item.menu_name] || 0) > 0)
@@ -490,7 +551,9 @@
         .join('\n');
 
       const foodTotal = menus.reduce((sum, item) => sum + ((cart[item.menu_name] || 0) * item.price), 0);
-      const totalAmount = foodTotal + deliveryFee;
+      const finalFee = isPickup ? 0 : deliveryFee;
+      const finalDist = isPickup ? 0 : distanceKm;
+      const totalAmount = foodTotal + finalFee;
 
       const custMapLink = (custLat !== null && custLng !== null)
         ? `https://www.google.com/maps?q=${custLat},${custLng}`
@@ -508,26 +571,36 @@
             action: 'submit_order',
             shop_id: shopId,
             branch_id: branchId,
+            order_type: isPickup ? 'มารับเองที่ร้าน' : 'จัดส่งถึงบ้าน',
             items: itemsTextSheet,
-            delivery_fee: deliveryFee,
+            delivery_fee: finalFee,
             total: totalAmount,
-            distance_km: distanceKm,
+            distance_km: finalDist,
             cust_name: name,
             cust_phone: phone
           })
         });
         
-        const lineText = `🧾 ออเดอร์จาก ${shop.shop_name || 'ร้านค้า'}\n` +
-                         `ประเภท: 🛵 จัดส่งถึงบ้าน\n` +
-                         `--- รายการอาหาร ---\n` +
-                         `${itemsLines}\n` +
-                         `ค่าอาหาร: ${foodTotal} ฿\n` +
-                         `ค่าจัดส่ง (${distanceKm} กม.): ${deliveryFee} ฿\n` +
-                         `💰 ยอดรวมสุทธิ: ${totalAmount} ฿\n` +
-                         `ที่อยู่จัดส่ง: ${address}\n` +
-                         `ลิงก์จุดส่งลูกค้า: ${custMapLink}\n` +
-                         `ลิงก์ร้าน (เทียบระยะทาง): ${shopMapLink}\n` +
-                         `ผู้ติดต่อ: ${name} (${phone})`;
+        const lineText = isPickup
+          ? `🧾 ออเดอร์จาก ${shop.shop_name || 'ร้านค้า'}\n` +
+            `ประเภท: 🛍️ มารับเองที่ร้าน\n` +
+            (pickupTime ? `เวลามารับโดยประมาณ: ${pickupTime} น.\n` : '') +
+            `--- รายการอาหาร ---\n` +
+            `${itemsLines}\n` +
+            `💰 ยอดรวมสุทธิ: ${totalAmount} ฿\n` +
+            `แผนที่ร้าน: ${shopMapLink}\n` +
+            `ผู้ติดต่อ: ${name} (${phone})`
+          : `🧾 ออเดอร์จาก ${shop.shop_name || 'ร้านค้า'}\n` +
+            `ประเภท: 🛵 จัดส่งถึงบ้าน\n` +
+            `--- รายการอาหาร ---\n` +
+            `${itemsLines}\n` +
+            `ค่าอาหาร: ${foodTotal} ฿\n` +
+            `ค่าจัดส่ง (${finalDist} กม.): ${finalFee} ฿\n` +
+            `💰 ยอดรวมสุทธิ: ${totalAmount} ฿\n` +
+            `ที่อยู่จัดส่ง: ${address}\n` +
+            `ลิงก์จุดส่งลูกค้า: ${custMapLink}\n` +
+            `ลิงก์ร้าน (เทียบระยะทาง): ${shopMapLink}\n` +
+            `ผู้ติดต่อ: ${name} (${phone})`;
 
         window.location.href = `https://line.me/R/oaMessage/${LINE_OA_ID}/?` + encodeURIComponent(lineText);
 
@@ -536,6 +609,7 @@
         document.getElementById('cust-name').value = '';
         document.getElementById('cust-phone').value = '';
         document.getElementById('cust-address').value = '';
+        document.getElementById('pickup-time').value = '';
         renderMenus();
       } catch (e) {
         alert('เกิดข้อผิดพลาดในการส่งข้อมูล');
